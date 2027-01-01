@@ -20,6 +20,9 @@
       },
       "forbidden": {
         "symptoms": ["Fieber"]
+      },
+      "bonus": {
+        "dose_schedule": { "Ibuprofen": "b. Bed." }
       }
     }
   },
@@ -50,6 +53,9 @@
       },
       "forbidden": {
         "symptoms": ["Hypertonie"]
+      },
+      "bonus": {
+        "dose_schedule": { "Ramipril": "1-0-0" }
       }
     }
   },
@@ -100,6 +106,9 @@
       "forbidden": {
         "symptoms": ["Zystitis", "Nitrit", "Exanthem", "Dysurie"],
         "medications": ["Penicillin"]
+      },
+      "bonus": {
+        "dose_schedule": { "Fosfomycin": "Einmalgabe" }
       }
     }
   },

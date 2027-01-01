@@ -52,17 +52,19 @@ Aturan pemeriksaan:
 | Alat | Dipakai untuk |
 |---|---|
 | Pydantic | skema ketat dan pembacaan `.env` |
-| `openai` | client ke server OpenAI-compatible: llama.cpp, vLLM, OpenRouter |
+| LangChain (`langchain-openai`) | `ChatOpenAI` ke server OpenAI-compatible (llama.cpp, vLLM, OpenRouter) dan structured output JSON |
 | Python biasa | loop `for`, retry, dan fallback |
 
-Tidak memakai LangChain, LangGraph, atau FastAPI. Soal membolehkan "script or service", dan retry 2 kali cukup dengan loop.
+LangChain hanya dipakai untuk memanggil model dan meminta JSON sesuai skema Pydantic. Tidak memakai LangGraph atau FastAPI: soal membolehkan "script or service", dan retry 2 kali cukup dengan loop.
 
 ### Struktur kode
+
+Urutan penulisan, alasan, dan hubungan antar-file ada di [CODE_PLAN.md](CODE_PLAN.md).
 
 | File | Isi |
 |---|---|
 | `app/schema.py` | model Pydantic |
-| `app/llm.py` | konfigurasi, prompt, client `openai`, dan mode replay |
+| `app/llm.py` | konfigurasi, prompt, `ChatOpenAI`, dan mode replay |
 | `app/guards.py` | pemeriksaan ke teks asli dan flag otomatis (fungsi biasa, tanpa AI) |
 | `app/pipeline.py` | loop `for`, retry, dan fallback |
 | `app/main.py` | script: jalankan semua catatan, cetak JSON |
@@ -83,9 +85,9 @@ Tidak memakai LangChain, LangGraph, atau FastAPI. Soal membolehkan "script or se
 
 Target 85 menit. Berhenti di akhir tiap tahap untuk review.
 
-- [ ] **Tahap 1: Kunci jawaban (10 menit).** Tulis hasil yang benar untuk 5 catatan, tanpa AI.
+- [ ] **Tahap 1: Kunci jawaban (10 menit).** Tulis hasil yang benar untuk 5 catatan. Draf dibuat AI, lalu diperiksa manual ke catatan asli.
   - Selesai kalau: isinya sudah disetujui.
-- [ ] **Tahap 2: Skema dan model (20 menit).** Pydantic, prompt, client `openai`, dan satu panggilan tanpa retry.
+- [ ] **Tahap 2: Skema dan model (20 menit).** Pydantic, prompt, `ChatOpenAI`, dan satu panggilan tanpa retry.
   - Selesai kalau: 1 catatan menghasilkan JSON valid.
 - [ ] **Tahap 3: Pengaman (20 menit).** Fungsi `ground`, `flag`, dan `fallback`, ditambah loop retry.
   - Selesai kalau: jawaban yang sengaja dibuat salah tertangkap.
@@ -117,11 +119,33 @@ Target 85 menit. Berhenti di akhir tiap tahap untuk review.
 8. Isi penting ditemukan (contoh: Ramipril di catatan 02), supaya hasil kosong tidak lulus
 9. Jumlah retry dan fallback dicatat per catatan
 
+**Bonus, di luar skor lulus:** aturan pakai ikut tersalin di `dose` (catatan 01, 02, dan 04). Cek dosis hanya membandingkan kekuatannya.
+
+### Keterbatasan kunci jawaban
+
+Saya AI engineer, bukan tenaga medis. Saya bisa memastikan kunci jawaban setia pada teks catatan dan desain evaluasinya benar, tetapi tidak bisa memastikan kebenaran klinisnya.
+
+**Yang menjadi tanggung jawab saya**
+
+- Setiap obat, dosis, angka, dan tanggal di `data/expected.json` bisa ditelusuri ke teks catatan.
+- Label mengikuti apa yang tertulis, bukan tafsiran medis. Yang tidak jelas ditandai `uncertain` atau diberi flag, tidak ditebak.
+- Kunci jawaban diuji dengan jawaban yang sengaja dibuat salah. Jawaban itu harus tertangkap.
+- Label yang bisa diperdebatkan dicatat di bagian 7, beserta alasannya.
+
+**Keterbatasan**
+
+1. **Belum diperiksa tenaga medis.** Beberapa label perlu penilaian klinis, misalnya status HCT dan tempat Knöchelödem di catatan 02. Untuk pemakaian nyata, kunci jawaban harus disetujui dokter.
+2. **Draf dibuat AI.** Kesalahan tafsir AI bisa ikut masuk ke kunci, jadi setiap label diperiksa manual ke catatan asli.
+3. **Evaluasi mencocokkan kata, bukan makna.** Flag yang menyebut `HCT` dengan kesimpulan salah tetap lolos, jadi flag juga dibaca manual.
+4. **Hanya 5 catatan, dan aturan dibuat dari catatan yang sama.** Skor tinggi belum membuktikan sistem bekerja pada catatan baru.
+5. **Variasi ejaan.** Catatan 02 menulis `Knochelodem`, bukan `Knöchelödem`. Pencocokan harus menyamakan `ö`, `oe`, dan `o` (juga `ä` dan `ü`), supaya jawaban benar tidak dinilai salah.
+
 ## 7. Keputusan
 
 Centang kalau setuju, atau ubah langsung.
 
-- [x] **Stack:** Pydantic, client `openai`, dan loop `for` dengan retry maksimal 2 kali. Tanpa LangChain, LangGraph, dan FastAPI.
+- [x] **Stack:** Pydantic, LangChain (`ChatOpenAI` dan structured output), dan loop `for` dengan retry maksimal 2 kali. Tanpa LangGraph dan FastAPI.
+- [x] **Isi `dose`:** kekuatan wajib, aturan pakai seperti `1-0-0` boleh ikut dan hanya dinilai sebagai bonus. Lihat D4 di PIPELINE.
 - [ ] **Model:** mulai dari 1.7B. Pindah ke Qwen3-4B (unduhan 2,4 GB) hanya kalau skor evaluasi buruk, lalu bandingkan keduanya di Decision Log.
 - [ ] **Reviewer tanpa GPU:** simpan jawaban asli model di repo sebagai mode *replay*, supaya bisa dijalankan tanpa llama.cpp.
 - [ ] **Biaya:** biaya API $0. Jumlah token tetap dicatat, ditambah estimasi dengan harga acuan yang bisa diubah.
@@ -133,6 +157,9 @@ Centang kalau setuju, atau ubah langsung.
 - [ ] **Exanthem 2018 di catatan 04:** bagian dari peringatan alergi. `symptoms` kosong.
 - [ ] **Nama obat di catatan 05:** tetap `Metf...`. "Mungkin Metformin" hanya di flag.
 - [ ] **Pause vor KM-CT di catatan 05:** masuk `follow_up_actions`, ditambah flag verifikasi.
+- [ ] **Ibuprofen di catatan 01:** `active`, karena dipakai bila perlu ("b. Bed."). "Bisher" juga bisa berarti "sampai sekarang", jadi alternatifnya `uncertain`.
+- [ ] **Umstellung di catatan 02:** masuk `follow_up_actions` dengan kata "besprochen", supaya terlihat baru dibahas.
+- [ ] **Verifikasi dosis dan termin di catatan 05:** masuk `follow_up_actions`, karena catatan memintanya secara eksplisit.
 
 ## 8. Catatan saya
 

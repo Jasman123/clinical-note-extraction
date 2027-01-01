@@ -1,8 +1,8 @@
 # Rancangan Pipeline
 
-Pelengkap [PLANNING.md](PLANNING.md). **Status: draf untuk dievaluasi, belum ada kode.**
+Pelengkap [PLANNING.md](PLANNING.md). **Status: draf untuk dievaluasi. Keputusan `schema.py` selesai (D4, D13-D15).**
 
-Cara pakai: baca per langkah, lalu centang keputusan `D1`-`D12` di bagian 8 atau ubah langsung.
+Cara pakai: baca per langkah, lalu centang keputusan `D1`-`D15` di bagian 8 atau ubah langsung.
 
 ## 1. Alur lengkap
 
@@ -18,14 +18,15 @@ for attempt in range(1 + MAX_RETRIES):
     answer, errors = validate(raw)             # bentuk JSON benar?
     if errors:
         continue
-    candidate, errors = ground(answer, text)   # isi cocok dengan catatan?
+    candidate = answer
+    errors = ground(answer, text)              # isi cocok dengan catatan? hanya melapor
     if not errors:
         break
 
 if candidate is None:
     result = fallback()                        # tidak pernah ada jawaban yang valid
 else:
-    result = clean(candidate, text)            # sisa nilai bermasalah dibuang + flag
+    result = clean(candidate, text)            # satu-satunya yang mengubah nilai
 
 return flag(result, text)
 ```
@@ -57,13 +58,26 @@ Fungsi pipeline mengembalikan dua hal:
 
 1. Susun pesan: aturan (system) dan catatan (user). Catatan diberi pembatas dan diperlakukan sebagai data, bukan perintah.
 2. Kalau retry, tambahkan jawaban sebelumnya dan daftar `errors`.
-3. Panggil model lewat client `openai` dengan temperature 0, batas token, batas waktu, dan JSON schema.
+3. Panggil model lewat `ChatOpenAI` dengan temperature 0, batas token, batas waktu, dan structured output (lihat di bawah).
 4. Simpan jawaban, latency, dan token. Jawaban belum dinilai di sini.
+
+**Structured output dengan LangChain**
+
+```python
+llm.with_structured_output(
+    ExtractionResult.model_json_schema(),   # skema dari Pydantic, bukan class-nya
+    method="json_schema",
+    strict=True,
+    include_raw=True,
+)
+```
+
+Yang dikirim adalah JSON schema dari Pydantic, bukan class `ExtractionResult` langsung. Sudah dites dengan server tiruan: kalau class-nya yang dikirim, jawaban yang salah langsung menjadi exception, sehingga jawaban mentah dan jumlah tokennya hilang. Keduanya dibutuhkan untuk retry dan evaluasi. Validasi Pydantic tetap dilakukan di langkah `validate`.
 
 **Aturan dalam prompt**
 
 - Salin kata dari catatan. Jangan menerjemahkan, melengkapi singkatan, atau menghitung tanggal.
-- `dose` hanya kekuatan obat, misalnya `5mg`. Pakai `null` kalau tidak ada atau tidak jelas.
+- `dose` berisi kekuatan obat, misalnya `5mg`. Kalau aturan pakai tertulis tepat setelahnya, salin juga, misalnya `5mg 1-0-0`. Pakai `null` kalau kekuatannya tidak ada atau tidak jelas.
 - Arti status:
 
 | Status | Arti |
@@ -81,7 +95,7 @@ Fungsi pipeline mengembalikan dua hal:
 | Kejadian | Tindakan |
 |---|---|
 | Server mati, timeout, atau key ditolak | script berhenti dengan pesan error yang jelas. Tidak masuk `fallback` |
-| Jawaban terpotong karena batas token | diteruskan, ditangkap `validate` |
+| Jawaban terpotong karena batas token | LangChain melempar `LengthFinishReasonError`; ditangkap dan dihitung sebagai jawaban tidak valid, lalu retry |
 
 **Mode replay:** jawaban diambil dari `data/replay.json`, dengan kunci gabungan prompt, catatan, dan nomor percobaan. Kalau prompt diubah, rekaman tidak cocok lagi dan harus direkam ulang. Mengubah `flag` tidak merusak rekaman. Mengubah `validate` atau `ground` bisa merusaknya kalau pesan error retry ikut berubah.
 
@@ -99,7 +113,8 @@ Fungsi pipeline mengembalikan dua hal:
 2. Kelima field ada, tanpa field tambahan.
 3. Tipe data tepat, tanpa konversi otomatis (angka `400` bukan string `"400mg"`).
 4. `status` salah satu dari 4 pilihan.
-5. Tidak ada string kosong. Dosis yang tidak diketahui harus `null`, bukan `""`.
+
+String kosong dan format dosis tidak ditolak di sini, tetapi diurus `guards.py` (D13, D14). Dengan begitu, satu nilai yang salah tidak menghapus seluruh jawaban.
 
 **Contoh**
 
@@ -116,35 +131,49 @@ Fungsi pipeline mengembalikan dua hal:
 
 **Tujuan:** memastikan isi jawaban benar-benar berasal dari catatan.
 
-**Masuk:** `candidate`, `text`. **Keluar:** `candidate` dan `errors` (retry kalau ada isinya). Setelah loop, `clean` menghasilkan `result` dan `guard_log`.
+**Masuk:** `candidate`, `text`. **Keluar:** `errors` (retry kalau ada isinya). `ground` hanya melaporkan. Setelah loop, `clean` mengubah nilai dan menghasilkan `result` dan `guard_log`.
 
 **Langkah kerja**
 
 1. Samakan penulisan catatan dan jawaban: huruf kecil, `ä/ae`, `ö/oe`, `ü/ue`, spasi (`400 mg` = `400mg`).
-2. Perbaiki langsung hal yang jawabannya sudah pasti (tabel A).
+2. Lewati hal yang jawabannya sudah pasti (tabel A). Ini tidak memicu retry dan dibereskan oleh `clean`.
 3. Cek sisanya (tabel B). Kalau ada masalah dan jatah masih ada, kirim `errors` dan retry.
-4. Kalau jatah habis, `clean` menjalankan tindakan akhir di tabel B.
+4. Setelah loop selesai, `clean` menjalankan tabel A dan tindakan akhir di tabel B.
 5. Validasi ulang hasilnya dengan Pydantic.
 
-**A. Diperbaiki langsung, tanpa retry**
+**A. Diperbaiki `clean`, tanpa retry**
 
 | Kondisi | Tindakan |
 |---|---|
 | Nama obat diikuti `...`, atau dosisnya diikuti `?` | dosis `null`, status `uncertain`, + flag |
-| Obat sama persis tertulis dua kali | digabung |
+| Obat sama persis tertulis dua kali | digabung; versi dengan aturan pakai yang disimpan |
+| Dosis berisi string kosong | dianggap `null`, lalu diperiksa seperti `null` biasa; dicatat di `guard_log` |
+| Item kosong dalam daftar | dibuang; dicatat di `guard_log` |
+| Aturan pakai pada `dose` tidak dikenal atau tidak cocok dengan catatan | dipotong, sisakan kekuatannya; dicatat di `guard_log` |
 
 **B. Retry dulu**
 
 | Masalah | Tindakan akhir kalau jatah habis |
 |---|---|
-| Nama obat tidak ada sebagai kata utuh di catatan | obat dibuang + flag |
-| Dosis tidak muncul tepat setelah nama obatnya, atau tanpa satuan | dosis `null` + flag |
+| Nama obat kosong, atau tidak ada sebagai kata utuh di catatan | obat dibuang + flag |
+| Kekuatan dosis tidak muncul tepat setelah nama obatnya, atau tanpa satuan | dosis `null` + flag |
 | Dosis `null`, padahal catatan menulisnya dengan jelas | tetap `null` + flag |
 | Obat sama dengan status berbeda | digabung, status `uncertain`, + flag |
 | Kata pada gejala tidak ada di catatan | gejala dibuang + flag |
 | Gejala disangkal ("kein ...") | gejala dibuang + flag |
 | Angka atau tanggal pada tindak lanjut tidak ada di catatan | item dibuang + flag |
 | Kata pada alergi atau peringatan tidak ada di catatan | **tetap ditampilkan** + flag |
+
+**Isi `dose`: kekuatan wajib, aturan pakai bonus**
+
+Aturan pakai diterima kalau bentuknya dikenal (`1-0-0`, `b. Bed.`, `Einmalgabe`) dan tertulis tepat setelah kekuatan obat itu di catatan.
+
+| Jawaban untuk Ramipril | Tindakan | Evaluasi |
+|---|---|---|
+| `5mg 1-0-0` | diterima | lulus + bonus |
+| `5mg` | diterima | lulus, tanpa bonus |
+| `5mg 1-0-1` | dipotong jadi `5mg`, tanpa retry | lulus, tanpa bonus |
+| `10mg 1-0-0` | retry, lalu `null` + flag | gagal kalau akhirnya `null` |
 
 Flag tidak mengulang nilai yang dibuang, supaya dosis atau tanggal karangan tidak muncul lagi di hasil. Nilai aslinya hanya ada di `guard_log`. Flag buatan model yang memuat angka di luar catatan juga dibuang.
 
@@ -168,7 +197,7 @@ Flag tidak mengulang nilai yang dibuang, supaya dosis atau tanggal karangan tida
 - **Kata yang ada di catatan belum tentu benar perannya.** `Nitrit` atau `KM-CT` sebagai obat, dan `Hypertonie` sebagai gejala, tetap lolos. Ini dijaga oleh prompt dan diukur oleh evaluasi.
 - **Status yang salah tidak diperbaiki,** misalnya Amlodipin `active`. Ini juga diukur oleh evaluasi.
 
-**Yang bisa kamu kontrol:** daftar satuan, aturan tabel A dan B, dan pengecualian alergi.
+**Yang bisa kamu kontrol:** daftar satuan, daftar bentuk aturan pakai, aturan tabel A dan B, dan pengecualian alergi.
 
 ## 6. Langkah 4: `flag`
 
@@ -225,7 +254,7 @@ Centang kalau setuju, atau ubah langsung.
 - [ ] **D1. Jatah:** 3 panggilan per catatan, dipakai bersama `validate` dan `ground`.
 - [ ] **D2. Kandidat terakhir:** jawaban valid sebelumnya dipakai kalau percobaan terakhir rusak.
 - [ ] **D3. Server mati:** script berhenti dengan error jelas, bukan `fallback`.
-- [ ] **D4. Isi `dose`:** hanya kekuatan (`5mg`). Aturan pakai seperti `1-0-0` dan `b. Bed.` tidak punya field di skema, jadi hilang dari hasil. Alternatif: `dose` berisi `5mg 1-0-0`.
+- [x] **D4. Isi `dose`:** kekuatan wajib (`5mg`), aturan pakai boleh ikut (`5mg 1-0-0`) dan hanya dinilai sebagai bonus. Aturan pakai yang dikarang dipotong. Konsekuensinya, format `dose` tidak selalu seragam.
 - [ ] **D5. Dosis atau nama yang meragukan:** langsung `null` dan `uncertain`, tanpa retry.
 - [ ] **D6. Obat dobel dengan status berbeda:** retry, lalu digabung menjadi `uncertain`.
 - [ ] **D7. Gejala yang disangkal:** ditolak kalau salah satu kemunculannya disangkal.
@@ -234,3 +263,6 @@ Centang kalau setuju, atau ubah langsung.
 - [ ] **D10. Nilai yang dibuang:** hanya dicatat di `guard_log`, tidak ditulis di flag.
 - [ ] **D11. Penanda flag:** pakai 10 penanda di bagian 6.
 - [ ] **D12. Bahasa:** isi hasil Jerman, flag Inggris (sama dengan PLANNING bagian 7).
+- [x] **D13. Format dosis:** diperiksa di `guards.py`, bukan dengan pola di skema. Skema hanya melihat bentuk, jadi `HCT 5mg` atau `1000mg` karangan akan lolos. Pola di skema juga bisa membuat seluruh jawaban ditolak karena satu dosis.
+- [x] **D14. String kosong:** skema menerimanya, `guards.py` merapikan dan mencatatnya. Retry hanya kalau informasinya memang ada di catatan atau nama obatnya kosong. Hasil akhir tidak pernah berisi string kosong.
+- [x] **D15. Arti field dan status:** ditulis di prompt (`llm.py`) saja, karena tidak semua server meneruskan deskripsi skema ke model.
