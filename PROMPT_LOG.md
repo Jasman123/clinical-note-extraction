@@ -61,6 +61,17 @@ Kalau prompt di `app/llm.py` diubah: naikkan `PROMPT_VERSION`, jalankan perintah
 - **Hasil tanpa thinking:** semua obat dan dosis benar, diagnosis tidak lagi masuk gejala, dan "Umstellung" tercatat. HCT masih `active`, dan beberapa tindak lanjut terlewat.
 - **Hasil dengan thinking:** HCT tetap hilang, dan muncul kalimat salah `vor 2 Wochen besprochen`.
 
+## Percobaan lain
+
+**Bertanya ulang tentang status (v3, tanpa thinking, 1 Januari 2027).** Model diminta memeriksa lagi dan bebas memutuskan.
+
+| Pertanyaan | HCT | Obat lain | Waktu tambahan |
+|---|---|---|---|
+| periksa lagi status semua obat | tetap `active` | Ibuprofen berubah menjadi `prescribed` (salah) | 7,7 detik untuk 4 catatan |
+| HCT diminum atau baru dibahas? | tetap `active` | tidak berubah | 2,4 detik |
+
+Kesimpulan: tidak dipakai. Langkah berikutnya adalah mencoba model yang lebih besar.
+
 ## Catatan
 
 - Prompt disetel dengan 5 catatan yang sama dengan bahan uji. Hasil di catatan baru bisa berbeda.

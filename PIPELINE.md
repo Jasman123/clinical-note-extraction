@@ -262,6 +262,7 @@ Centang kalau setuju, atau ubah langsung.
 - [x] **D12. Bahasa:** isi hasil Jerman seperti catatan. Flag dari kode tersedia dalam Inggris (default, untuk programmer) dan Jerman (untuk dokter).
 - [x] **D13. Format dosis:** diperiksa di `guards.py`, bukan dengan pola di skema. Skema hanya melihat bentuk, jadi `HCT 5mg` atau `1000mg` karangan akan lolos. Pola di skema juga bisa membuat seluruh jawaban ditolak karena satu dosis.
 - [x] **D14. String kosong:** skema menerimanya, `guards.py` merapikan dan mencatatnya. Retry hanya kalau informasinya memang ada di catatan atau nama obatnya kosong. Hasil akhir tidak pernah berisi string kosong.
+- [x] **D18. HCT `active` di catatan 02:** status dari model dibiarkan, tanpa aturan kata `besprochen`, supaya model yang memutuskan dan batasnya terlihat. Flag `'HCT 12.5mg besprochen'` tetap muncul. Evaluasi menilainya salah. Aturan `abgesetzt` (C4) dipertahankan, karena obat yang sudah dihentikan tetapi tampil aktif lebih berbahaya.
 - [x] **D17. Thinking:** satu model dengan dua mode, dipilih lewat `--thinking on` atau `off` sesuai tugasnya. Default `off`. Hasil ukurnya ada di [PROMPT_LOG.md](PROMPT_LOG.md).
 - [x] **D16. Jawaban berulang:** kalau model mengulang jawaban yang persis sama, loop berhenti.
 - [x] **D15. Arti field dan status:** ditulis di prompt (`llm.py`) saja, karena tidak semua server meneruskan deskripsi skema ke model.

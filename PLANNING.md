@@ -163,5 +163,13 @@ Centang kalau setuju, atau ubah langsung.
 - [ ] **Umstellung di catatan 02:** masuk `follow_up_actions` dengan kata "besprochen", supaya terlihat baru dibahas.
 - [ ] **Verifikasi dosis dan termin di catatan 05:** masuk `follow_up_actions`, karena catatan memintanya secara eksplisit.
 
-## 8. Catatan saya
+## 8. Perbaikan ke depan
+
+1. **Model lebih besar untuk kasus HCT.** Di catatan 02, model 1.7B menjawab HCT `active`, padahal baru dibahas (`besprochen`).
+   - **Sudah dicoba:** tiga versi prompt, dan bertanya ulang tanpa memaksa jawaban. Tanpa thinking, HCT tidak pernah menjadi `uncertain`. Bertanya ulang untuk semua obat bahkan mengubah Ibuprofen yang sudah benar.
+   - **Dugaan:** model yang lebih besar, misalnya Qwen3-4B, lebih memahami konteks. Ini belum dites.
+   - **Cara membuktikan:** ganti `LLM_MODEL`, jalankan `uv run python experiment.py`, lalu bandingkan kolom Status di `PROMPT_LOG.md`. Berhasil kalau status menjadi 6/6 tanpa menurunkan kolom lain.
+2. **Kamus nama obat** untuk menemukan obat yang terlewat, misalnya `Metf...` di mode thinking.
+
+## 9. Catatan saya
 
