@@ -10,6 +10,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+Language = Literal["en", "de"]  # of the flags: English for developers, German for doctors
 MedicationStatus = Literal["active", "stopped", "prescribed", "uncertain"]
 
 

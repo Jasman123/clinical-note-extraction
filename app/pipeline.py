@@ -5,9 +5,9 @@ from dataclasses import dataclass, field
 
 from pydantic import ValidationError
 
-from app.flags import Language, add_flags
+from app.flags import add_flags
 from app.guards import Change, clean, ground
-from app.schema import ExtractionResult, ModelReply
+from app.schema import ExtractionResult, Language, ModelReply
 
 MAX_CALLS = 3  # one first try and two retries, shared by validate() and ground()
 

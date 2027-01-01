@@ -6,12 +6,9 @@ tell what the model found by itself.
 """
 
 import re
-from typing import Literal
 
 from app.guards import Change, words
-from app.schema import ExtractionResult
-
-Language = Literal["en", "de"]  # English for developers, German for doctors
+from app.schema import ExtractionResult, Language
 
 # Wording in the note that signals uncertainty: (pattern, English, German).
 MARKERS = [

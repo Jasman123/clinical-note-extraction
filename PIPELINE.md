@@ -90,10 +90,10 @@ Yang dikirim adalah JSON schema dari Pydantic, bukan class `ExtractionResult` la
 
 | Kejadian | Tindakan |
 |---|---|
-| Server mati, timeout, atau key ditolak | script berhenti dengan pesan error yang jelas. Tidak masuk `fallback` |
+| Server mati, timeout, atau key ditolak | `ModelUnavailable` dengan pesan yang jelas, tanpa API key. Tidak masuk `fallback` |
 | Jawaban terpotong karena batas token | LangChain melempar `LengthFinishReasonError`; ditangkap dan dihitung sebagai jawaban tidak valid, lalu retry |
 
-**Mode replay:** jawaban diambil dari `data/replay.json`, dengan kunci gabungan prompt, catatan, dan nomor percobaan. Kalau prompt diubah, rekaman tidak cocok lagi dan harus direkam ulang. Mengubah `flag` tidak merusak rekaman. Mengubah `validate` atau `ground` bisa merusaknya kalau pesan error retry ikut berubah.
+**Mode replay:** jawaban diambil dari `data/replay.json`, dengan kunci dari seluruh pesan yang dikirim (prompt, catatan, jawaban sebelumnya, dan pesan error). Kalau prompt diubah, rekaman tidak cocok lagi dan harus direkam ulang. Mengubah `flag` tidak merusak rekaman. Mengubah `validate` atau `ground` bisa merusaknya kalau pesan error retry ikut berubah.
 
 **Yang bisa kamu kontrol:** prompt, model, temperature, batas token, batas waktu.
 

@@ -7,7 +7,7 @@ Dokumen ini menjelaskan kode yang akan ditulis, alasannya, dan hubungan antar-fi
 
 Keputusan yang perlu kamu ambil ada di bagian 6 (`K1`-`K5`).
 
-## 1. Ringkasan: 10 file kode
+## 1. Ringkasan: 11 file kode
 
 Rencana awalnya 8 file. `flags.py` dan tesnya dipisah dari `guards.py` supaya kalimat dua bahasa tidak bercampur dengan aturan pemeriksaan.
 
@@ -20,7 +20,8 @@ Rencana awalnya 8 file. `flags.py` dan tesnya dipisah dari `guards.py` supaya ka
 | 3b | `tests/test_flags.py` | membuktikan ketidakpastian selalu muncul | selesai |
 | 4 | `app/pipeline.py` | menjalankan loop, retry, dan fallback | 82 (selesai) |
 | 5 | `tests/test_pipeline.py` | membuktikan retry dan fallback bekerja | selesai |
-| 6 | `app/llm.py` | memanggil model, atau membaca rekaman | 100 |
+| 6 | `app/llm.py` | memanggil model, atau membaca rekaman | 170 (ditulis, belum dites dengan model asli) |
+| 6a | `tests/test_llm.py` | membuktikan sambungan, error, dan replay dengan server tiruan | selesai |
 | 7 | `app/main.py` | menjalankan semua catatan dan mencetak JSON | 25 |
 | 8 | `evaluate.py` | memberi skor, latency, token, dan biaya | 130 |
 

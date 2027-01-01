@@ -151,15 +151,15 @@ Centang kalau setuju, atau ubah langsung.
 - [ ] **Model:** mulai dari 1.7B. Pindah ke Qwen3-4B (unduhan 2,4 GB) hanya kalau skor evaluasi buruk, lalu bandingkan keduanya di Decision Log.
 - [ ] **Reviewer tanpa GPU:** simpan jawaban asli model di repo sebagai mode *replay*, supaya bisa dijalankan tanpa llama.cpp.
 - [ ] **Biaya:** biaya API $0. Jumlah token tetap dicatat, ditambah estimasi dengan harga acuan yang bisa diubah.
-- [ ] **HCT di catatan 02:** `uncertain`, karena baru dibahas.
-- [ ] **Diagnosis (Hypertonie, Zystitis):** skema tidak punya field-nya, jadi tidak dipaksa masuk gejala. Alasannya ditulis di Decision Log.
+- [x] **HCT di catatan 02:** `uncertain`, karena baru dibahas.
+- [x] **Diagnosis (Hypertonie, Zystitis):** skema tidak punya field-nya, jadi tidak dipaksa masuk gejala. Alasannya ditulis di Decision Log.
 - [x] **Bahasa:** isi hasil tetap Jerman seperti catatan asli. Flag dalam Inggris (default) atau Jerman untuk dokter.
-- [ ] **Knöchelödem di catatan 02:** masuk `allergies_or_warnings`, karena alasan Amlodipin dihentikan, bukan gejala saat ini.
-- [ ] **Sturz di catatan 03:** kejadian, bukan gejala. Masuk flag bersama surat RS yang belum ada.
+- [x] **Knöchelödem di catatan 02:** masuk `allergies_or_warnings`, karena alasan Amlodipin dihentikan, bukan gejala saat ini.
+- [x] **Sturz di catatan 03:** kejadian, bukan gejala. Masuk flag bersama surat RS yang belum ada.
 - [ ] **Exanthem 2018 di catatan 04:** bagian dari peringatan alergi. `symptoms` kosong.
 - [ ] **Nama obat di catatan 05:** tetap `Metf...`. "Mungkin Metformin" hanya di flag.
 - [ ] **Pause vor KM-CT di catatan 05:** masuk `follow_up_actions`, ditambah flag verifikasi.
-- [ ] **Ibuprofen di catatan 01:** `active`, karena dipakai bila perlu ("b. Bed."). "Bisher" juga bisa berarti "sampai sekarang", jadi alternatifnya `uncertain`.
+- [x] **Ibuprofen di catatan 01:** `active`, karena dipakai bila perlu ("b. Bed."). "Bisher" juga bisa berarti "sampai sekarang", jadi alternatifnya `uncertain`.
 - [ ] **Umstellung di catatan 02:** masuk `follow_up_actions` dengan kata "besprochen", supaya terlihat baru dibahas.
 - [ ] **Verifikasi dosis dan termin di catatan 05:** masuk `follow_up_actions`, karena catatan memintanya secara eksplisit.
 
