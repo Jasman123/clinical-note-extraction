@@ -73,7 +73,7 @@ Urutan penulisan, alasan, dan hubungan antar-file ada di [CODE_PLAN.md](CODE_PLA
 | `tests/test_guards.py` | jawaban yang sengaja dibuat salah harus tertangkap |
 | `tests/test_flags.py` | ketidakpastian selalu muncul, flag model tidak hilang |
 | `data/expected.json` | kunci jawaban |
-| `data/replay.json` | jawaban asli model |
+| `data/replay_thinking_off.json`, `data/replay_thinking_on.json` | jawaban asli model per mode thinking |
 
 ## 3. Model lokal
 

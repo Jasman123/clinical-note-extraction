@@ -26,14 +26,15 @@ def parse_args(argv: list[str] | None, description: str) -> argparse.Namespace:
     source.add_argument("--replay", dest="mode", action="store_const", const="replay", help="use recorded answers, no model needed")
     source.add_argument("--record", dest="mode", action="store_const", const="record", help="ask the model and save its answers")
     parser.add_argument("--language", choices=["en", "de"], default="en", help="language of the uncertainty flags")
+    parser.add_argument("--thinking", choices=["on", "off"], default="off", help="let the model reason first: slower, more tokens")
     parser.set_defaults(mode="live")
     return parser.parse_args(argv)
 
 
-def run_all(mode: str, language: str) -> dict[str, Extraction]:
+def run_all(mode: str, language: str, thinking: bool) -> dict[str, Extraction]:
     """Extract every note, or stop with a clear message if that is not possible."""
     try:
-        ask = make_ask(mode, language)
+        ask = make_ask(mode, language, thinking)
         return {note_id: extract_note(text, ask, language) for note_id, text in load_notes().items()}
     except (ModelUnavailable, ReplayMissing) as error:
         sys.exit(f"Stopped: {error}")
@@ -44,7 +45,7 @@ def run_all(mode: str, language: str) -> dict[str, Extraction]:
 
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv, "Extract structured JSON from the clinical notes.")
-    extractions = run_all(args.mode, args.language)
+    extractions = run_all(args.mode, args.language, args.thinking == "on")
     for note_id, run in extractions.items():
         print(
             f"{note_id}: {len(run.scores)} call(s), problems per call {run.scores}, {run.latency_ms:.0f} ms, "

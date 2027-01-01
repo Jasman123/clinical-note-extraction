@@ -1,0 +1,50 @@
+{
+  "acc191fe5cccb558": {
+    "content": "{\n  \"symptoms\": [\"trockenen Reizhusten\"],\n  \"medications\": [\n    {\n      \"name\": \"Ibuprofen\",\n      \"dose\": \"400mg\",\n      \"status\": \"active\"\n    }\n  ],\n  \"allergies_or_warnings\": [],\n  \"follow_up_actions\": [\n    \"Empfehlung: viel trinken\",\n    \"Wiedervorstellung bei Fieber > 38.5 C\"\n  ],\n  \"uncertainty_flags\": []\n}",
+    "latency_ms": 6311.777221999364,
+    "input_tokens": 475,
+    "output_tokens": 498
+  },
+  "7bb915ad739804a9": {
+    "content": "{\n  \"symptoms\": [],\n  \"medications\": [\n    {\n      \"name\": \"Ramipril\",\n      \"dose\": \"5mg\",\n      \"status\": \"active\"\n    },\n    {\n      \"name\": \"Amlodipin\",\n      \"dose\": \"5mg\",\n      \"status\": \"stopped\"\n    }\n  ],\n  \"allergies_or_warnings\": [],\n  \"follow_up_actions\": [\n    \"vor 2 Wochen besprochen\"\n  ],\n  \"uncertainty_flags\": []\n}",
+    "latency_ms": 8530.984077999165,
+    "input_tokens": 485,
+    "output_tokens": 625
+  },
+  "f88602292a786d42": {
+    "content": "{\n  \"symptoms\": [],\n  \"medications\": [],\n  \"allergies_or_warnings\": [],\n  \"follow_up_actions\": [\"Termin zur Nachsorge am kommenden Dienstag\"],\n  \"uncertainty_flags\": []\n}",
+    "latency_ms": 4762.5079460012785,
+    "input_tokens": 447,
+    "output_tokens": 350
+  },
+  "13813b2e2d205c0d": {
+    "content": "{\n  \"symptoms\": [\n    \"Akute Zystitis\",\n    \"Nitrit positiv\"\n  ],\n  \"medications\": [\n    {\n      \"name\": \"Fosfomycin\",\n      \"dose\": \"3g\",\n      \"status\": \"prescribed\"\n    }\n  ],\n  \"allergies_or_warnings\": [\n    \"Penicillinallergie (Exanthem 2018, nicht gesichert)\"\n  ],\n  \"follow_up_actions\": [\n    \"Kontrolle nur bei Persistenz\"\n  ],\n  \"uncertainty_flags\": [\n    \"Penicillinallergie (Exanthem 2018, nicht gesichert)\"\n  ]\n}",
+    "latency_ms": 6452.921156997036,
+    "input_tokens": 458,
+    "output_tokens": 511
+  },
+  "1cf63cb7b05f7b6f": {
+    "content": "{\n  \"symptoms\": [\n    \"unkomplizierte Zystitis\",\n    \"Nitrit positiv\"\n  ],\n  \"medications\": [\n    {\n      \"name\": \"Fosfomycin\",\n      \"dose\": \"3g\",\n      \"status\": \"prescribed\"\n    }\n  ],\n  \"allergies_or_warnings\": [\n    \"Penicillinallergie (Exanthem 2018, nicht gesichert)\"\n  ],\n  \"follow_up_actions\": [\n    \"Kontrolle nur bei Persistenz\"\n  ],\n  \"uncertainty_flags\": [\n    \"Penicillinallergie (Exanthem 2018, nicht gesichert)\"\n  ]\n}",
+    "latency_ms": 5279.155675001675,
+    "input_tokens": 668,
+    "output_tokens": 417
+  },
+  "f57881c3706f822d": {
+    "content": "{\n  \"symptoms\": [],\n  \"medications\": [],\n  \"allergies_or_warnings\": [],\n  \"follow_up_actions\": [\n    \"Verifizieren der Dosierung und des genauen Termins mit der Praxis\"\n  ],\n  \"uncertainty_flags\": [\n    \"Dosierung und genauer Termin sind unklar\"\n  ]\n}",
+    "latency_ms": 7498.607767000067,
+    "input_tokens": 453,
+    "output_tokens": 573
+  },
+  "5e847ae27a9529f0": {
+    "content": "{\n  \"symptoms\": [],\n  \"medications\": [],\n  \"allergies_or_warnings\": [],\n  \"follow_up_actions\": [\n    \"Verifizieren der Dosierung und des genauen Termins mit der Praxis am 14.05.\"\n  ],\n  \"uncertainty_flags\": [\n    \"Dosierung und genauer Termin sind unklar\"\n  ]\n}",
+    "latency_ms": 17475.961337000626,
+    "input_tokens": 599,
+    "output_tokens": 1346
+  },
+  "60cb2b2a059bcdcb": {
+    "content": "{\n  \"symptoms\": [],\n  \"medications\": [],\n  \"allergies_or_warnings\": [],\n  \"follow_up_actions\": [\n    \"Verifizieren der Dosierung und des genauen Termins mit der Praxis am 14.05.\"\n  ],\n  \"uncertainty_flags\": [\n    \"Dosierung und genauer Termin sind unklar\"\n  ]\n}",
+    "latency_ms": 11049.215401002584,
+    "input_tokens": 614,
+    "output_tokens": 845
+  }
+}

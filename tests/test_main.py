@@ -14,7 +14,7 @@ KEY = {n["id"]: n["expected"] for n in json.loads((app.main.ROOT / "data" / "exp
 
 def test_prints_one_strict_result_per_note(monkeypatch, capsys):
     answers = {text: json.dumps(KEY[note_id]) for note_id, text in app.main.load_notes().items()}
-    monkeypatch.setattr(app.main, "make_ask", lambda mode, language: lambda note, *_: ModelReply(answers[note]))
+    monkeypatch.setattr(app.main, "make_ask", lambda *_: lambda note, *_: ModelReply(answers[note]))
     app.main.main([])
     output = capsys.readouterr()
     results = json.loads(output.out)
@@ -28,7 +28,7 @@ def test_dead_server_stops_with_a_message_and_no_json(monkeypatch, capsys):
     def ask(*_):
         raise ModelUnavailable("No answer from http://example/v1")
 
-    monkeypatch.setattr(app.main, "make_ask", lambda mode, language: ask)
+    monkeypatch.setattr(app.main, "make_ask", lambda *_: ask)
     with pytest.raises(SystemExit, match="No answer from"):
         app.main.main([])
     assert capsys.readouterr().out == ""
@@ -45,6 +45,6 @@ def test_missing_setting_is_named_without_showing_the_key(monkeypatch):
 
 
 def test_replay_without_a_recording(monkeypatch, tmp_path):
-    monkeypatch.setattr(app.llm.make_ask, "__defaults__", ("live", "en", tmp_path / "none.json"))
+    monkeypatch.setitem(app.llm.REPLAY_FILES, False, tmp_path / "none.json")
     with pytest.raises(SystemExit, match="does not exist yet"):
         app.main.main(["--replay"])

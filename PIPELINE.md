@@ -93,7 +93,7 @@ Yang dikirim adalah JSON schema dari Pydantic, bukan class `ExtractionResult` la
 | Server mati, timeout, atau key ditolak | `ModelUnavailable` dengan pesan yang jelas, tanpa API key. Tidak masuk `fallback` |
 | Jawaban terpotong karena batas token | LangChain melempar `LengthFinishReasonError`; ditangkap dan dihitung sebagai jawaban tidak valid, lalu retry |
 
-**Mode replay:** jawaban diambil dari `data/replay.json`, dengan kunci dari seluruh pesan yang dikirim (prompt, catatan, jawaban sebelumnya, dan pesan error). Kalau prompt diubah, rekaman tidak cocok lagi dan harus direkam ulang. Mengubah `flag` tidak merusak rekaman. Mengubah `validate` atau `ground` bisa merusaknya kalau pesan error retry ikut berubah.
+**Mode replay:** jawaban diambil dari `data/replay_thinking_off.json` atau `data/replay_thinking_on.json`, dengan kunci dari seluruh pesan yang dikirim (prompt, catatan, jawaban sebelumnya, dan pesan error). Kalau prompt diubah, rekaman tidak cocok lagi dan harus direkam ulang. Mengubah `flag` tidak merusak rekaman. Mengubah `validate` atau `ground` bisa merusaknya kalau pesan error retry ikut berubah.
 
 **Yang bisa kamu kontrol:** prompt, model, temperature, batas token, batas waktu.
 
@@ -262,6 +262,7 @@ Centang kalau setuju, atau ubah langsung.
 - [x] **D12. Bahasa:** isi hasil Jerman seperti catatan. Flag dari kode tersedia dalam Inggris (default, untuk programmer) dan Jerman (untuk dokter).
 - [x] **D13. Format dosis:** diperiksa di `guards.py`, bukan dengan pola di skema. Skema hanya melihat bentuk, jadi `HCT 5mg` atau `1000mg` karangan akan lolos. Pola di skema juga bisa membuat seluruh jawaban ditolak karena satu dosis.
 - [x] **D14. String kosong:** skema menerimanya, `guards.py` merapikan dan mencatatnya. Retry hanya kalau informasinya memang ada di catatan atau nama obatnya kosong. Hasil akhir tidak pernah berisi string kosong.
+- [x] **D17. Thinking:** satu model dengan dua mode, dipilih lewat `--thinking on` atau `off` sesuai tugasnya. Default `off`. Hasil ukurnya ada di [PROMPT_LOG.md](PROMPT_LOG.md).
 - [x] **D16. Jawaban berulang:** kalau model mengulang jawaban yang persis sama, loop berhenti.
 - [x] **D15. Arti field dan status:** ditulis di prompt (`llm.py`) saja, karena tidak semua server meneruskan deskripsi skema ke model.
 

@@ -26,7 +26,7 @@ Rencana awalnya 8 file. `flags.py` dan tesnya dipisah dari `guards.py` supaya ka
 | 7a | `tests/test_main.py` | membuktikan output JSON dan pesan error | selesai |
 | 8 | `evaluate.py` | memberi skor, latency, token, dan biaya | 130 |
 
-Totalnya lebih panjang dari perkiraan awal 600 baris. `app/__init__.py` tetap kosong. `data/replay.json` dihasilkan oleh program, tidak ditulis tangan.
+Totalnya lebih panjang dari perkiraan awal 600 baris. `app/__init__.py` tetap kosong. `data/replay_thinking_*.json` dihasilkan oleh program, tidak ditulis tangan.
 
 ## 2. Bagaimana file terhubung
 
@@ -40,7 +40,7 @@ Panah berarti "memakai":
       pipeline.py
        |       |
        v       v
-   guards.py  llm.py -----------> model AI  atau  data/replay.json
+   guards.py  llm.py -----------> model AI  atau  data/replay_thinking_*.json
    flags.py
        |       |
        +---+---+
@@ -176,6 +176,14 @@ Centang kalau setuju, atau ubah langsung.
 - [x] **K3. `ask` sebagai parameter.** Alternatif: memakai `monkeypatch` di tes, yang lebih sulit dijelaskan.
 - [x] **K4. Urutan tanpa model dulu.** Alternatif: kalau server sudah hidup, `llm.py` ditulis setelah `schema.py`, supaya kualitas model 1.7B diketahui lebih awal.
 - [x] **K5. Cakupan penuh.** Kalau waktu mepet, `guards.py` bisa dimulai dari nama obat, dosis, dan gejala yang disangkal. Aturan obat dobel dan angka di tindak lanjut menyusul.
+
+### Keputusan tertunda: `evaluate.py`
+
+Ditunda sampai model asli dari llama.cpp sudah dites.
+
+- [ ] **E1. Yang dinilai:** hasil akhir saja, atau jawaban mentah model dan hasil akhir. Saran: keduanya, supaya terlihat mana yang benar karena model dan mana yang diperbaiki guard. `pipeline.py` perlu ikut menyimpan jawaban mentah percobaan pertama.
+- [ ] **E2. Cara memberi nilai:** lulus/gagal, atau tiga nilai. Saran: `PASS` (benar), `UNKNOWN` (aman tapi belum lengkap, termasuk obat yang terlewat atau dibuang), `FAIL` (salah). Target 0 `FAIL`.
+- [ ] **E3. Harga acuan token:** Claude Haiku 5.5 ($0.10 input, $0.50 output), GPT-5 mini ($0.25, $2.00), atau Claude Sonnet 5.6 ($2.00, $10.00) per 1 juta token, menurut daftar OpenRouter 1 Januari 2027. Saran: Claude Haiku 5.5.
 
 ## 7. Kalau ingin mengubah sesuatu
 

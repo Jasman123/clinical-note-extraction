@@ -1,0 +1,32 @@
+{
+  "acc191fe5cccb558": {
+    "content": "{\n  \"symptoms\": [\"trockener Reizhusten\"],\n  \"medications\": [\n    {\n      \"name\": \"Ibuprofen\",\n      \"dose\": \"400mg\",\n      \"status\": \"active\"\n    }\n  ],\n  \"allergies_or_warnings\": [],\n  \"follow_up_actions\": [],\n  \"uncertainty_flags\": [\n    \"Die Aussage über Fieber ist unklar (36.8 C).\"\n  ]\n}",
+    "latency_ms": 1575.9313389971794,
+    "input_tokens": 479,
+    "output_tokens": 104
+  },
+  "7bb915ad739804a9": {
+    "content": "{\n  \"symptoms\": [],\n  \"medications\": [\n    {\n      \"name\": \"Ramipril\",\n      \"dose\": \"5mg\",\n      \"status\": \"active\"\n    },\n    {\n      \"name\": \"Amlodipin\",\n      \"dose\": \"5mg\",\n      \"status\": \"stopped\"\n    },\n    {\n      \"name\": \"HCT\",\n      \"dose\": \"12.5mg\",\n      \"status\": \"active\"\n    }\n  ],\n  \"allergies_or_warnings\": [],\n  \"follow_up_actions\": [\n    \"Umstellung auf Ramipril 5mg + HCT 12.5mg besprochen\"\n  ],\n  \"uncertainty_flags\": [\n    \"Amlodipin 5mg wegen Knochelodem vor 2 Wochen selbst abgesetzt\"\n  ]\n}",
+    "latency_ms": 2135.861319002288,
+    "input_tokens": 489,
+    "output_tokens": 184
+  },
+  "f88602292a786d42": {
+    "content": "{\n  \"symptoms\": [],\n  \"medications\": [],\n  \"allergies_or_warnings\": [],\n  \"follow_up_actions\": [\n    \"Termin zur Nachsorge am kommenden Dienstag\"\n  ],\n  \"uncertainty_flags\": [\n    \"Brief liegt noch nicht vor.\"\n  ]\n}",
+    "latency_ms": 867.1893950013327,
+    "input_tokens": 451,
+    "output_tokens": 65
+  },
+  "13813b2e2d205c0d": {
+    "content": "{\n  \"symptoms\": [],\n  \"medications\": [\n    {\n      \"name\": \"Fosfomycin\",\n      \"dose\": \"3g\",\n      \"status\": \"prescribed\"\n    }\n  ],\n  \"allergies_or_warnings\": [\n    \"V.a. Penicillinallergie (Exanthem 2018, nicht gesichert)\"\n  ],\n  \"follow_up_actions\": [],\n  \"uncertainty_flags\": [\n    \"Aktuell unkomplizierte Zystitis, Nitrit positiv\"\n  ]\n}",
+    "latency_ms": 1503.7592200023937,
+    "input_tokens": 462,
+    "output_tokens": 120
+  },
+  "f57881c3706f822d": {
+    "content": "{\n  \"symptoms\": [],\n  \"medications\": [\n    {\n      \"name\": \"Metf...\",\n      \"dose\": null,\n      \"status\": \"uncertain\"\n    }\n  ],\n  \"allergies_or_warnings\": [],\n  \"follow_up_actions\": [\n    \"Dosierung und genauer Termin muessen mit der Praxis verifiziert werden.\"\n  ],\n  \"uncertainty_flags\": [\n    \"Metf... ist unvollständig.\"\n  ]\n}",
+    "latency_ms": 1362.9513979976764,
+    "input_tokens": 457,
+    "output_tokens": 104
+  }
+}

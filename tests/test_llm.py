@@ -39,18 +39,18 @@ def server(monkeypatch):
     monkeypatch.setenv("LLM_BASE_URL", f"http://127.0.0.1:{fake.server_port}/v1")
     monkeypatch.setenv("LLM_API_KEY", "secret-test-key")
     monkeypatch.setenv("LLM_MODEL", "fake")
-    monkeypatch.setenv("LLM_EXTRA_BODY", '{"chat_template_kwargs": {"enable_thinking": false}}')
     yield fake
     fake.shutdown()
     fake.server_close()
 
 
-def test_request_and_reply(server):
-    reply = make_ask()(NOTE, None, [])
+@pytest.mark.parametrize("thinking", [True, False])
+def test_request_and_reply(server, thinking):
+    reply = make_ask(thinking=thinking)(NOTE, None, [])
     request = server.requests[0]
     assert request["temperature"] == 0 and request["model"] == "fake"
     assert request["response_format"]["json_schema"]["schema"]["additionalProperties"] is False
-    assert request["chat_template_kwargs"] == {"enable_thinking": False}
+    assert request["chat_template_kwargs"] == {"enable_thinking": thinking}
     assert NOTE in request["messages"][1]["content"]
     assert (reply.content, reply.input_tokens, reply.output_tokens) == (server.content, 20, 7)
     assert reply.latency_ms > 0
@@ -80,7 +80,7 @@ def test_unreachable_server_is_a_clear_error(server, monkeypatch):
 def test_retry_message_contains_answer_and_errors():
     messages = build_messages(NOTE, "old answer", ["dose is wrong"], "de")
     assert [role for role, _ in messages] == ["system", "user", "assistant", "user"]
-    assert "German for everything" in messages[0][1]
+    assert "One short German sentence" in messages[0][1]
     assert messages[2][1] == "old answer" and "- dose is wrong" in messages[3][1]
 
 
