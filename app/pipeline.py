@@ -24,6 +24,7 @@ class Extraction:
     latency_ms: float
     input_tokens: int
     output_tokens: int
+    first_answer: str  # raw text of the first reply, before any retry or cleaning
     guard_log: list[Change] = field(default_factory=list)
     flags_added: list[str] = field(default_factory=list)
     used_fallback: bool = False
@@ -76,6 +77,7 @@ def extract_note(note: str, ask: Ask, language: Language = "en") -> Extraction:
         latency_ms=sum(reply.latency_ms for reply in replies),
         input_tokens=sum(reply.input_tokens for reply in replies),
         output_tokens=sum(reply.output_tokens for reply in replies),
+        first_answer=replies[0].content,
         guard_log=log,
         flags_added=flags_added,
         used_fallback=best is None,

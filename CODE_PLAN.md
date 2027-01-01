@@ -24,7 +24,8 @@ Rencana awalnya 8 file. `flags.py` dan tesnya dipisah dari `guards.py` supaya ka
 | 6a | `tests/test_llm.py` | membuktikan sambungan, error, dan replay dengan server tiruan | selesai |
 | 7 | `app/main.py` | menjalankan semua catatan dan mencetak JSON | 59 (selesai) |
 | 7a | `tests/test_main.py` | membuktikan output JSON dan pesan error | selesai |
-| 8 | `evaluate.py` | memberi skor, latency, token, dan biaya | 130 |
+| 8 | `evaluate.py` | memberi skor, latency, token, dan biaya | 232 (selesai) |
+| 8a | `tests/test_evaluate.py` | membuktikan jawaban salah mendapat `FAIL` | selesai |
 
 Totalnya lebih panjang dari perkiraan awal 600 baris. `app/__init__.py` tetap kosong. `data/replay_thinking_*.json` dihasilkan oleh program, tidak ditulis tangan.
 
@@ -177,13 +178,13 @@ Centang kalau setuju, atau ubah langsung.
 - [x] **K4. Urutan tanpa model dulu.** Alternatif: kalau server sudah hidup, `llm.py` ditulis setelah `schema.py`, supaya kualitas model 1.7B diketahui lebih awal.
 - [x] **K5. Cakupan penuh.** Kalau waktu mepet, `guards.py` bisa dimulai dari nama obat, dosis, dan gejala yang disangkal. Aturan obat dobel dan angka di tindak lanjut menyusul.
 
-### Keputusan tertunda: `evaluate.py`
+### Keputusan `evaluate.py`
 
-Ditunda sampai model asli dari llama.cpp sudah dites.
+Disetujui 1 Januari 2027 sesuai saran.
 
-- [ ] **E1. Yang dinilai:** hasil akhir saja, atau jawaban mentah model dan hasil akhir. Saran: keduanya, supaya terlihat mana yang benar karena model dan mana yang diperbaiki guard. `pipeline.py` perlu ikut menyimpan jawaban mentah percobaan pertama.
-- [ ] **E2. Cara memberi nilai:** lulus/gagal, atau tiga nilai. Saran: `PASS` (benar), `UNKNOWN` (aman tapi belum lengkap, termasuk obat yang terlewat atau dibuang), `FAIL` (salah). Target 0 `FAIL`.
-- [ ] **E3. Harga acuan token:** Claude Haiku 5.5 ($0.10 input, $0.50 output), GPT-5 mini ($0.25, $2.00), atau Claude Sonnet 5.6 ($2.00, $10.00) per 1 juta token, menurut daftar OpenRouter 1 Januari 2027. Saran: Claude Haiku 5.5.
+- [x] **E1. Yang dinilai:** hasil akhir saja, atau jawaban mentah model dan hasil akhir. Saran: keduanya, supaya terlihat mana yang benar karena model dan mana yang diperbaiki guard. `pipeline.py` perlu ikut menyimpan jawaban mentah percobaan pertama.
+- [x] **E2. Cara memberi nilai:** lulus/gagal, atau tiga nilai. Saran: `PASS` (benar), `UNKNOWN` (aman tapi belum lengkap, termasuk obat yang terlewat atau dibuang), `FAIL` (salah). Target 0 `FAIL`.
+- [x] **E3. Harga acuan token:** Claude Haiku 5.5 ($0.10 input, $0.50 output), GPT-5 mini ($0.25, $2.00), atau Claude Sonnet 5.6 ($2.00, $10.00) per 1 juta token, menurut daftar OpenRouter 1 Januari 2027. Saran: Claude Haiku 5.5.
 
 ## 7. Kalau ingin mengubah sesuatu
 

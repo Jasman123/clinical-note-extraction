@@ -20,11 +20,25 @@ This needs no GPU, API key, or `.env`. `--replay` uses answers recorded from a r
 on llama.cpp); validation, checks, and flags run live on them. The JSON goes to stdout. Calls, latency, and
 tokens per note go to stderr, and in replay mode they are the recorded values.
 
-Run the tests, also without a model:
+Run the evaluation and the tests, also without a model:
 
 ```bash
+uv run python evaluate.py --replay
 uv run pytest
 ```
+
+## Evaluation
+
+`evaluate.py` compares every note with the answer key in `data/expected.json`. It runs 8 checks per note: schema,
+medication names, doses, medication status, invented numbers, unwanted content, missing content, and uncertainty
+flags. Each check judges both the model's first answer and the final result, so the work of the code is visible.
+
+- `PASS`: correct
+- `UNKNOWN`: not proven wrong, but incomplete or in need of a human look
+- `FAIL`: wrong, or a doubt in the note that is not flagged
+
+The report also lists calls, latency, tokens, and estimated cost per note. The exit code is 1 if a final result has
+a `FAIL`. Text is matched by keywords, not by meaning, and the answer key has not been reviewed by a clinician.
 
 ## Run with a live model
 
