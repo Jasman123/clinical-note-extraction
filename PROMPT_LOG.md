@@ -1,79 +1,78 @@
-# Log prompt dan performa model
+# Log of prompts and model performance
 
-Acuan untuk memilih prompt, pengaturan, dan perkiraan biaya. Teks prompt lengkap dan semua jawaban model ada di `experiments/runs.jsonl`.
+Reference for choosing the prompt and settings, and for estimating cost. The full prompt texts and all model answers are in `experiments/runs.jsonl`.
 
 ```bash
-uv run python experiment.py              # kedua mode, satu kali
-uv run python experiment.py --repeat 2   # ulangi untuk melihat kestabilan
+uv run python experiment.py              # both modes, once
+uv run python experiment.py --repeat 2   # repeat to see how stable the answers are
 ```
 
-Kalau prompt di `app/llm.py` diubah: naikkan `PROMPT_VERSION`, jalankan perintah di atas, lalu tambahkan alasannya di bagian "Perubahan prompt".
+When the prompt in `app/llm.py` changes: raise `PROMPT_VERSION`, run the command above, then add the reason under "Prompt changes".
 
 ## Setup
 
-- **Model:** Qwen3 1.7B, Q4_K_M, konteks 8.192 token, lewat llama.cpp
-- **Koneksi:** terowongan SSH ke mesin lain di jaringan lokal
-- **Pengaturan:** temperature 0, JSON schema, batas 1.000 token (v1) atau 2.000 token (v2 dan seterusnya)
+- **Model:** Qwen3 1.7B, Q4_K_M, context of 8,192 tokens, on llama.cpp
+- **Connection:** SSH tunnel to another machine on the local network
+- **Settings:** temperature 0, JSON schema, limit of 1,000 tokens (v1) or 2,000 tokens (v2 and later)
+- **Thinking:** both modes are supported with the same model, through `--thinking on` or `off` (default `off`)
 
-- **Thinking:** kedua mode didukung dengan model yang sama, lewat `--thinking on` atau `off` (default `off`)
-
-| Mode | Cocok untuk | Konsekuensi |
+| Mode | Suited for | Consequence |
 |---|---|---|
-| `off` | ekstraksi rutin dan banyak catatan | cepat dan stabil |
-| `on` | tugas yang butuh penalaran lebih | 5 sampai 10 kali lebih lama, token keluar 6 sampai 11 kali, jawaban bisa berubah |
+| `off` | routine extraction and many notes | fast and mostly stable |
+| `on` | tasks that need more reasoning | 5 to 10 times slower, 6 to 11 times the output tokens, answers can change |
 
-## Hasil
+## Results
 
 <!-- runs:start -->
-| Prompt | Thinking | Dosis | Status | Isi penting | Flag model | Isi keliru | Panggilan | Detik/catatan | Terlama | Token masuk+keluar | Haiku 5.5 | GPT-5 mini | Sonnet 5.6 |
+| Prompt | Thinking | Dose | Status | Key content | Model flags | Wrong content | Calls | Seconds/note | Slowest | Tokens in+out | Haiku 5.5 | GPT-5 mini | Sonnet 5.6 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| v1 `f2f6bbdf` | mati | 6/6 | 5/6 | 6/10 | 2/10 | 4 | 5 | 1.3 | 1.5 | 421+104 | $0.09 | $0.31 | $1.88 |
-| v1 `f2f6bbdf` | nyala | 6/6 | 6/6 | 7/10 | 3/10 | 2 | 5 | 8.8 | 12.3 | 417+708 | $0.40 | $1.52 | $7.92 |
-| v2 `cf44b40f` | mati | 5/6 | 5/6 | 5/10 | 4/10 | 2 | 5 | 1.5 | 2.2 | 466+112 | $0.10 | $0.34 | $2.05 |
-| v2 `cf44b40f` | mati | 5/6 | 5/6 | 5/10 | 4/10 | 2 | 5 | 1.5 | 2.2 | 466+112 | $0.10 | $0.34 | $2.05 |
-| v2 `cf44b40f` | nyala | 5/6 | 5/6 | 5/10 | 4/10 | 1 | 5 | 9.8 | 18.1 | 462+778 | $0.44 | $1.67 | $8.71 |
-| v2 `cf44b40f` | nyala | 4/6 | 4/6 | 7/10 | 4/10 | 2 | 7 | 16.2 | 25.2 | 727+1290 | $0.72 | $2.76 | $14.35 |
-| v3 `eeaf8850` | mati | 6/6 | 5/6 | 5/10 | 4/10 | 0 | 5 | 1.6 | 2.2 | 468+115 | $0.10 | $0.35 | $2.09 |
-| v3 `eeaf8850` | nyala | 4/6 | 4/6 | 6/10 | 3/10 | 3 | 6 | 8.7 | 12.2 | 597+668 | $0.39 | $1.49 | $7.88 |
+| v1 `f2f6bbdf` | off | 6/6 | 5/6 | 6/10 | 2/10 | 4 | 5 | 1.3 | 1.5 | 421+104 | $0.09 | $0.31 | $1.88 |
+| v1 `f2f6bbdf` | on | 6/6 | 6/6 | 7/10 | 3/10 | 2 | 5 | 8.8 | 12.3 | 417+708 | $0.40 | $1.52 | $7.92 |
+| v2 `cf44b40f` | off | 5/6 | 5/6 | 5/10 | 4/10 | 2 | 5 | 1.5 | 2.2 | 466+112 | $0.10 | $0.34 | $2.05 |
+| v2 `cf44b40f` | off | 5/6 | 5/6 | 5/10 | 4/10 | 2 | 5 | 1.5 | 2.2 | 466+112 | $0.10 | $0.34 | $2.05 |
+| v2 `cf44b40f` | on | 5/6 | 5/6 | 5/10 | 4/10 | 1 | 5 | 9.8 | 18.1 | 462+778 | $0.44 | $1.67 | $8.71 |
+| v2 `cf44b40f` | on | 4/6 | 4/6 | 7/10 | 4/10 | 2 | 7 | 16.2 | 25.2 | 727+1290 | $0.72 | $2.76 | $14.35 |
+| v3 `eeaf8850` | off | 6/6 | 5/6 | 5/10 | 4/10 | 0 | 5 | 1.6 | 2.2 | 468+115 | $0.10 | $0.35 | $2.09 |
+| v3 `eeaf8850` | on | 4/6 | 4/6 | 6/10 | 3/10 | 3 | 6 | 8.7 | 12.2 | 597+668 | $0.39 | $1.49 | $7.88 |
 <!-- runs:end -->
 
-**Cara membaca**
+**How to read this**
 
-- Kualitas diukur dari **jawaban pertama model**, sebelum diperbaiki guard.
-- **Dosis, Status:** dari 6 obat di kunci jawaban. Obat yang terlewat atau namanya tidak persis (misalnya `Metf... 1000?`) dihitung salah.
-- **Isi penting, Flag model:** kata kunci wajib yang ditemukan, masing-masing dari 10.
-- **Isi keliru:** obat, gejala, atau peringatan yang seharusnya tidak ada. Makin kecil makin baik.
-- **Panggilan:** 5 berarti tanpa retry.
-- **Biaya:** USD per 1.000 catatan, kalau jumlah token yang sama dipakai di model cloud itu. Model lokal tidak punya biaya API. Harga dari daftar OpenRouter 1 Januari 2027. Model lain bisa memakai jumlah token yang berbeda. Menurut daftar yang sama, thinking di GPT-5 mini dan Sonnet 5.6 tidak bisa dimatikan, jadi biaya sebenarnya kemungkinan lebih tinggi dari baris "mati". Haiku 5.5 bisa dimatikan.
+- Quality is measured on the **first answer of the model**, before the guards correct it.
+- **Dose, Status:** out of the 6 medications in the answer key. A missed medication or an inexact name (such as `Metf... 1000?`) counts as wrong.
+- **Key content, Model flags:** required keywords that were found, out of 10 each.
+- **Wrong content:** medications, symptoms, or warnings that should not be there. Lower is better.
+- **Calls:** 5 means no retries.
+- **Cost:** USD per 1,000 notes, if the same number of tokens were used on that cloud model. The local model has no API cost. Prices are from the OpenRouter list of 1 January 2027. Other models may use a different number of tokens. According to the same list, thinking cannot be switched off for GPT-5 mini and Sonnet 5.6, so the real cost is probably higher than the "off" rows. For Haiku 5.5 it can be switched off.
 
-## Perubahan prompt
+## Prompt changes
 
 ### v1
-- Prompt awal.
-- **Masalah:** contoh `V.a.` di prompt tersalin menjadi peringatan di catatan yang tidak memuatnya. Diagnosis masuk gejala.
+- First prompt.
+- **Problem:** the example `V.a.` in the prompt was copied as a warning into notes that do not contain it. Diagnoses ended up in symptoms.
 
-### v2: lebih buruk dari v1
-- **Diubah:** contoh `V.a.` dihapus; diagnosis dan hasil tes dikeluarkan dari gejala; rencana terapi masuk tindak lanjut; efek samping masuk peringatan; batas token menjadi 2.000.
-- **Hasil:** HCT hilang dari daftar obat di semua percobaan, karena model memindahkannya ke tindak lanjut.
+### v2: worse than v1
+- **Changed:** removed the `V.a.` example; excluded diagnoses and test results from symptoms; planned treatment goes into follow-ups; side effects go into warnings; token limit raised to 2,000.
+- **Result:** HCT disappeared from the medication list in every run, because the model moved it to the follow-ups.
 
 ### v3
-- **Diubah:** semua obat harus dicatat walaupun baru dibahas; aturan peringatan dan tindak lanjut dipendekkan.
-- **Hasil tanpa thinking:** semua obat dan dosis benar, diagnosis tidak lagi masuk gejala, dan "Umstellung" tercatat. HCT masih `active`, dan beberapa tindak lanjut terlewat.
-- **Hasil dengan thinking:** HCT tetap hilang, dan muncul kalimat salah `vor 2 Wochen besprochen`.
+- **Changed:** every medication must be listed, even if it was only discussed; shorter rules for warnings and follow-ups.
+- **Result without thinking:** all medications and doses are correct, diagnoses no longer end up in symptoms, and "Umstellung" is listed. HCT is still `active`, and some follow-ups are missed.
+- **Result with thinking:** HCT is still missing, and the wrong phrase `vor 2 Wochen besprochen` appears.
 
-## Percobaan lain
+## Other experiments
 
-**Bertanya ulang tentang status (v3, tanpa thinking, 1 Januari 2027).** Model diminta memeriksa lagi dan bebas memutuskan.
+**Asking again about the status (v3, without thinking, 1 January 2027).** The model was asked to check again and was free to decide.
 
-| Pertanyaan | HCT | Obat lain | Waktu tambahan |
+| Question | HCT | Other medications | Extra time |
 |---|---|---|---|
-| periksa lagi status semua obat | tetap `active` | Ibuprofen berubah menjadi `prescribed` (salah) | 7,7 detik untuk 4 catatan |
-| HCT diminum atau baru dibahas? | tetap `active` | tidak berubah | 2,4 detik |
+| check the status of all medications again | still `active` | Ibuprofen changed to `prescribed` (wrong) | 7.7 seconds for 4 notes |
+| is HCT taken or only discussed? | still `active` | unchanged | 2.4 seconds |
 
-Kesimpulan: tidak dipakai. Langkah berikutnya adalah mencoba model yang lebih besar.
+Conclusion: not used. The next step is to try a larger model.
 
-## Catatan
+## Notes
 
-- Prompt disetel dengan 5 catatan yang sama dengan bahan uji. Hasil di catatan baru bisa berbeda.
-- Mode thinking memberi jawaban berbeda di tiap percobaan walaupun temperature 0. Tanpa thinking, dua percobaan v2 memberi jawaban yang sama.
-- Guard meloloskan dua kesalahan: HCT `active`, dan `vor 2 Wochen besprochen`, karena semua katanya memang ada di catatan.
+- The prompt was tuned on the same 5 notes that are used for testing. Results on new notes may differ.
+- Thinking mode gives different answers in each run, even at temperature 0. Without thinking, the two v2 runs gave the same answers.
+- The guards let two errors through: HCT `active`, and `vor 2 Wochen besprochen`, because all of its words are in the note.

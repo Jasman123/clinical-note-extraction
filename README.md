@@ -4,6 +4,8 @@ Extracts strict, validated JSON from short German clinical notes: symptoms, medi
 warnings, follow-up actions, and uncertainty flags. The model proposes an answer, and plain Python code
 checks it against the original note.
 
+**Video walkthrough:** the Loom link will be added here.
+
 Built for the [NoscAi AI Engineer exercise](https://github.com/noscai/hiring-challenges/tree/main/ai-engineer).
 All notes in `data/clinical_notes.json` are synthetic and come from that repository.
 
@@ -126,4 +128,5 @@ Changing the prompt or a note makes the recordings outdated. Run `--record` agai
 | `experiment.py` | compares prompt versions, with thinking on and off |
 | `data/` | notes, answer key, recorded model answers |
 
-The working notes (`PLANNING.md`, `PIPELINE.md`, `CODE_PLAN.md`, `PROMPT_LOG.md`) are in Indonesian.
+Working notes: [PLANNING.md](PLANNING.md) (goal and decisions), [PIPELINE.md](PIPELINE.md) (rules of each step),
+[CODE_PLAN.md](CODE_PLAN.md) (files and writing order), and [PROMPT_LOG.md](PROMPT_LOG.md) (prompt versions and measurements).

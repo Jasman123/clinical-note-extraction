@@ -1,175 +1,172 @@
 # Planning: Clinical Note Extraction
 
-Soal: [NoscAi AI Engineer exercise](https://github.com/noscai/hiring-challenges/tree/main/ai-engineer)
+Exercise: [NoscAi AI Engineer exercise](https://github.com/noscai/hiring-challenges/tree/main/ai-engineer)
 
-- **Batas pengerjaan:** 60-90 menit
-- **Dikumpulkan:** dalam 72 jam (tenggat: _isi tanggal dan jam_)
-- **Status:** draf, belum disetujui
+- **Timebox:** 60-90 minutes
+- **Due:** within 72 hours (1 January 2027, 16:21 WIB)
+- **Status:** working document
 
-## 1. Tujuan
+## 1. Goal
 
-Mengubah 5 catatan klinis bahasa Jerman (sintetis) menjadi JSON yang ketat:
+Turn 5 synthetic German clinical notes into strict JSON:
 
-| Field | Isi |
+| Field | Content |
 |---|---|
-| `symptoms` | daftar gejala |
-| `medications` | `name`, `dose` (boleh `null`), `status`: `active`, `stopped`, `prescribed`, atau `uncertain` |
-| `allergies_or_warnings` | alergi dan peringatan |
-| `follow_up_actions` | tindak lanjut |
-| `uncertainty_flags` | hal yang hilang, tidak jelas, atau perlu dicek dokter |
+| `symptoms` | list of symptoms |
+| `medications` | `name`, `dose` (may be `null`), `status`: `active`, `stopped`, `prescribed`, or `uncertain` |
+| `allergies_or_warnings` | allergies and warnings |
+| `follow_up_actions` | follow-up actions |
+| `uncertainty_flags` | anything missing, unclear, or to be checked by a doctor |
 
-Aturan utama: dosis, tanggal, dan diagnosis tidak boleh dikarang.
+Main rule: never invent doses, dates, or diagnoses.
 
-## 2. Prinsip dan alur
+## 2. Principle and flow
 
-Model hanya mengusulkan jawaban, lalu kode biasa memeriksanya terhadap catatan asli. Ini penting karena model 1.7B kecil dan bisa salah.
+The model only proposes an answer. Plain code then checks it against the original note. This matters because a 1.7B model is small and can be wrong.
 
-Alurnya satu loop `for` biasa. Ini ringkasannya; detail tiap langkah ada di [PIPELINE.md](PIPELINE.md), dan itu yang berlaku kalau ada perbedaan.
+The flow is one plain `for` loop. This is the summary; the details of each step are in [PIPELINE.md](PIPELINE.md), which applies if the two differ.
 
 ```text
-catatan -> extract -> validate -> ground -> flag -> JSON
-              ^           |          |
-              +---retry---+----------+     (maksimal 2 kali, dengan pesan kesalahannya)
+note -> extract -> validate -> ground -> flag -> JSON
+           ^           |          |
+           +---retry---+----------+     (at most 2 times, with the error messages)
 
-skema tetap tidak valid setelah retry habis -> fallback -> flag -> JSON
+schema still invalid after all retries -> fallback -> flag -> JSON
 ```
 
-| Langkah | Tugas |
+| Step | Task |
 |---|---|
-| `extract` | kirim catatan dan prompt ke model, simpan jawaban mentah, latency, dan token |
-| `validate` | cek jawaban dengan Pydantic |
-| `ground` | cek nama obat dan dosis ke teks asli; kalau retry habis, nilai bermasalah dibuang dan diberi flag |
-| `flag` | tambah flag dari penanda umum: `V.a.`, `?`, `nicht gesichert`, `unleserlich`, `liegt noch nicht vor` |
-| `fallback` | hasil kosong dengan flag "baca catatan asli" |
+| `extract` | send the note and the prompt to the model; keep the raw answer, latency, and tokens |
+| `validate` | check the answer with Pydantic |
+| `ground` | check medication names and doses against the original text; once the retries are used up, remove the wrong value and flag it |
+| `flag` | add flags for general markers: `V.a.`, `?`, `nicht gesichert`, `unleserlich`, `liegt noch nicht vor` |
+| `fallback` | empty result with a "read the original note" flag |
 
-Aturan pemeriksaan:
+Rules for the checks:
 
-- Dosis harus punya satuan, muncul tepat setelah nama obatnya, dan tidak diikuti `?`. Angka yang sekadar ada di teks belum cukup (contoh: `1000` di catatan 05).
-- Aturan dibuat umum, tidak khusus per nomor catatan.
+- A dose needs a unit, must appear directly after the name of its medication, and must not be followed by `?`. A number that is merely somewhere in the text is not enough (example: `1000` in note 05).
+- Rules are general, not written for a specific note number.
 
 ### Stack
 
-| Alat | Dipakai untuk |
+| Tool | Used for |
 |---|---|
-| Pydantic | skema ketat dan pembacaan `.env` |
-| LangChain (`langchain-openai`) | `ChatOpenAI` ke server OpenAI-compatible (llama.cpp, vLLM, OpenRouter) dan structured output JSON |
-| Python biasa | loop `for`, retry, dan fallback |
+| Pydantic | strict schema and reading `.env` |
+| LangChain (`langchain-openai`) | `ChatOpenAI` for OpenAI-compatible servers (llama.cpp, vLLM, OpenRouter) and structured JSON output |
+| Plain Python | `for` loop, retry, and fallback |
 
-LangChain hanya dipakai untuk memanggil model dan meminta JSON sesuai skema Pydantic. Tidak memakai LangGraph atau FastAPI: soal membolehkan "script or service", dan retry 2 kali cukup dengan loop.
+LangChain is only used to call the model and to request JSON that follows the Pydantic schema. No LangGraph or FastAPI: the exercise allows a "script or service", and a loop is enough for 2 retries.
 
-### Struktur kode
+### Code structure
 
-Urutan penulisan, alasan, dan hubungan antar-file ada di [CODE_PLAN.md](CODE_PLAN.md).
+The writing order, the reasons, and how the files connect are in [CODE_PLAN.md](CODE_PLAN.md).
 
-| File | Isi |
+| File | Content |
 |---|---|
-| `app/schema.py` | model Pydantic |
-| `app/llm.py` | konfigurasi, prompt, `ChatOpenAI`, dan mode replay |
-| `app/guards.py` | pemeriksaan ke teks asli (fungsi biasa, tanpa AI) |
-| `app/flags.py` | flag otomatis dalam Inggris dan Jerman |
-| `app/pipeline.py` | loop `for`, retry, dan fallback |
-| `app/main.py` | script: jalankan semua catatan, cetak JSON |
-| `evaluate.py` | skor, latency, token, dan biaya |
-| `tests/test_guards.py` | jawaban yang sengaja dibuat salah harus tertangkap |
-| `tests/test_flags.py` | ketidakpastian selalu muncul, flag model tidak hilang |
-| `data/expected.json` | kunci jawaban |
-| `data/replay_thinking_off.json`, `data/replay_thinking_on.json` | jawaban asli model per mode thinking |
+| `app/schema.py` | Pydantic models |
+| `app/llm.py` | configuration, prompt, `ChatOpenAI`, and replay mode |
+| `app/guards.py` | checks against the original text (plain functions, no AI) |
+| `app/flags.py` | automatic flags in English and German |
+| `app/pipeline.py` | `for` loop, retry, and fallback |
+| `app/main.py` | script: run all notes, print JSON |
+| `evaluate.py` | score, latency, tokens, and cost |
+| `tests/test_guards.py` | deliberately wrong answers must be caught |
+| `tests/test_flags.py` | uncertainty always appears, flags from the model are not lost |
+| `data/expected.json` | answer key |
+| `data/replay_thinking_off.json`, `data/replay_thinking_on.json` | real model answers for each thinking mode |
 
-## 3. Model lokal
+## 3. Local model
 
-- llama.cpp (`llama-server`); alamat, key, dan nama model dibaca dari `.env`
-- [ ] Server bisa dihubungi dari komputer ini (bereskan sebelum waktu 90 menit dimulai)
-- Qwen3-1.7B Q4_K_M, jalan di RTX 3050 6 GB
-- Sudah dites: chat, bahasa Jerman (ada salah tata bahasa), dan output JSON dengan skema
-- Belum dites: catatan klinis
+- llama.cpp (`llama-server`); address, key, and model name are read from `.env`
+- [ ] Server can be reached from this computer (solve this before the 90 minutes start)
+- Qwen3-1.7B Q4_K_M, runs on an RTX 3050 6 GB
+- Tested: chat, German (with some grammar mistakes), and JSON output with a schema
+- Not tested yet: clinical notes
 
-## 4. Tahapan
+## 4. Stages
 
-Target 85 menit. Berhenti di akhir tiap tahap untuk review.
+Target: 85 minutes. Stop for a review at the end of each stage.
 
-- [ ] **Tahap 1: Kunci jawaban (10 menit).** Tulis hasil yang benar untuk 5 catatan. Draf dibuat AI, lalu diperiksa manual ke catatan asli.
-  - Selesai kalau: isinya sudah disetujui.
-- [ ] **Tahap 2: Skema dan model (20 menit).** Pydantic, prompt, `ChatOpenAI`, dan satu panggilan tanpa retry.
-  - Selesai kalau: 1 catatan menghasilkan JSON valid.
-- [ ] **Tahap 3: Pengaman (20 menit).** Fungsi `ground`, `flag`, dan `fallback`, ditambah loop retry.
-  - Selesai kalau: jawaban yang sengaja dibuat salah tertangkap.
-- [ ] **Tahap 4: Evaluasi (20 menit).** Skor, latency, token, dan estimasi biaya per catatan.
-  - Selesai kalau: laporan untuk 5 catatan keluar.
-- [ ] **Tahap 5: README (15 menit).** Setup 2 perintah dan Decision Log 5-6 baris.
-  - Selesai kalau: bisa dijalankan dari clone baru.
-- [ ] **Setelah itu:** rekam Loom 3-5 menit, beri akses repo ke reviewer, kirim.
+- [ ] **Stage 1: Answer key (10 minutes).** Write the correct result for the 5 notes. AI drafts it, then it is checked by hand against the original notes.
+  - Done when: the content is approved.
+- [ ] **Stage 2: Schema and model (20 minutes).** Pydantic, prompt, `ChatOpenAI`, and one call without retry.
+  - Done when: 1 note produces valid JSON.
+- [ ] **Stage 3: Safeguards (20 minutes).** The functions `ground`, `flag`, and `fallback`, plus the retry loop.
+  - Done when: deliberately wrong answers are caught.
+- [ ] **Stage 4: Evaluation (20 minutes).** Score, latency, tokens, and estimated cost per note.
+  - Done when: a report for the 5 notes is printed.
+- [ ] **Stage 5: README (15 minutes).** 2-command setup and a 5-6 line Decision Log.
+  - Done when: it runs from a fresh clone.
+- [ ] **After that:** record a 3-5 minute Loom, give the reviewer access to the repo, submit.
 
-## 5. Jebakan per catatan
+## 5. Pitfalls per note
 
-| Catatan | Yang harus benar |
+| Note | What must be right |
 |---|---|
-| 01 | "kein Fieber" bukan gejala. Ibuprofen 400mg dipakai bila perlu ("b. Bed."). |
-| 02 | Amlodipin `stopped`, dihentikan sendiri oleh pasien. HCT 12.5mg baru dibahas ("besprochen"). Ramipril hanya dicatat sekali. |
-| 03 | Daftar obat kosong, tetapi "tidak ada obat baru" bukan berarti tidak minum obat. Surat RS belum ada. "Selasa depan" tidak diubah menjadi tanggal. |
-| 04 | Alergi penisilin baru dugaan ("V.a."). Penisilin tidak masuk daftar obat. Fosfomycin 3g `prescribed`. |
-| 05 | "Metf... 1000?": dosis `null`, status `uncertain`. Metformin hanya dugaan. 14.05 tidak punya tahun. |
+| 01 | "kein Fieber" is not a symptom. Ibuprofen 400mg is taken when needed ("b. Bed."). |
+| 02 | Amlodipin is `stopped`, by the patient. HCT 12.5mg was only discussed ("besprochen"). Ramipril is listed only once. |
+| 03 | The medication list is empty, but "no new medication" does not mean that the patient takes none. The hospital letter is not available yet. "Next Tuesday" is not turned into a date. |
+| 04 | The penicillin allergy is only suspected ("V.a."). Penicillin is not in the medication list. Fosfomycin 3g is `prescribed`. |
+| 05 | "Metf... 1000?": dose `null`, status `uncertain`. Metformin is only a guess. 14.05 has no year. |
 
-## 6. Cek evaluasi
+## 6. Evaluation checks
 
-1. Skema valid
-2. Setiap dosis dan angka ada di teks asli
-3. Setiap nama obat ada di teks asli
-4. Status obat sesuai kunci jawaban
-5. "kein Fieber" tidak menjadi gejala
-6. Catatan 03, 04, dan 05 punya flag yang tepat
-7. Penisilin tidak masuk daftar obat
-8. Isi penting ditemukan (contoh: Ramipril di catatan 02), supaya hasil kosong tidak lulus
-9. Jumlah retry dan fallback dicatat per catatan
+1. The schema is valid
+2. Every dose and number is in the original text
+3. Every medication name is in the original text
+4. The medication status matches the answer key
+5. "kein Fieber" does not become a symptom
+6. Notes 03, 04, and 05 have the right flags
+7. Penicillin is not in the medication list
+8. Important content is found (example: Ramipril in note 02), so an empty result cannot pass
+9. The number of retries and fallbacks is recorded per note
 
-**Bonus, di luar skor lulus:** aturan pakai ikut tersalin di `dose` (catatan 01, 02, dan 04). Cek dosis hanya membandingkan kekuatannya.
+**Bonus, not part of the pass score:** the dosing schedule is copied into `dose` (notes 01, 02, and 04). The dose check only compares the strength.
 
-### Keterbatasan kunci jawaban
+### Limits of the answer key
 
-Saya AI engineer, bukan tenaga medis. Saya bisa memastikan kunci jawaban setia pada teks catatan dan desain evaluasinya benar, tetapi tidak bisa memastikan kebenaran klinisnya.
+I am an AI engineer, not a clinician. I can make sure that the answer key is faithful to the text of the notes and that the evaluation is designed correctly, but I cannot confirm that it is clinically correct.
 
-**Yang menjadi tanggung jawab saya**
+**What I am responsible for**
 
-- Setiap obat, dosis, angka, dan tanggal di `data/expected.json` bisa ditelusuri ke teks catatan.
-- Label mengikuti apa yang tertulis, bukan tafsiran medis. Yang tidak jelas ditandai `uncertain` atau diberi flag, tidak ditebak.
-- Kunci jawaban diuji dengan jawaban yang sengaja dibuat salah. Jawaban itu harus tertangkap.
-- Label yang bisa diperdebatkan dicatat di bagian 7, beserta alasannya.
+- Every medication, dose, number, and date in `data/expected.json` can be traced to the text of the note.
+- Labels follow what is written, not a medical interpretation. Anything unclear is marked `uncertain` or flagged, not guessed.
+- The answer key is tested with deliberately wrong answers. Those answers must be caught.
+- Debatable labels are listed in section 7, with the reasons.
 
-**Keterbatasan**
+**Limits**
 
-1. **Belum diperiksa tenaga medis.** Beberapa label perlu penilaian klinis, misalnya status HCT dan tempat Knöchelödem di catatan 02. Untuk pemakaian nyata, kunci jawaban harus disetujui dokter.
-2. **Draf dibuat AI.** Kesalahan tafsir AI bisa ikut masuk ke kunci, jadi setiap label diperiksa manual ke catatan asli.
-3. **Evaluasi mencocokkan kata, bukan makna.** Flag yang menyebut `HCT` dengan kesimpulan salah tetap lolos, jadi flag juga dibaca manual.
-4. **Hanya 5 catatan, dan aturan dibuat dari catatan yang sama.** Skor tinggi belum membuktikan sistem bekerja pada catatan baru.
-5. **Variasi ejaan.** Catatan 02 menulis `Knochelodem`, bukan `Knöchelödem`. Pencocokan harus menyamakan `ö`, `oe`, dan `o` (juga `ä` dan `ü`), supaya jawaban benar tidak dinilai salah.
+1. **Not reviewed by a clinician.** Some labels need clinical judgment, such as the status of HCT and the place of Knöchelödem in note 02. For real use, a doctor must approve the answer key.
+2. **Drafted by AI.** A misreading by the AI can end up in the key, so every label is checked by hand against the original note.
+3. **The evaluation matches words, not meaning.** A flag that mentions `HCT` with a wrong conclusion still passes, so the flags are also read by hand.
+4. **Only 5 notes, and the rules were written from the same notes.** A high score does not prove that the system works on new notes.
+5. **Spelling variants.** Note 02 says `Knochelodem`, not `Knöchelödem`. Matching must treat `ö`, `oe`, and `o` as equal (also `ä` and `ü`), so that correct answers are not marked wrong.
 
-## 7. Keputusan
+## 7. Decisions
 
-Centang kalau setuju, atau ubah langsung.
+Tick to agree, or edit directly.
 
-- [x] **Stack:** Pydantic, LangChain (`ChatOpenAI` dan structured output), dan loop `for` dengan retry maksimal 2 kali. Tanpa LangGraph dan FastAPI.
-- [x] **Isi `dose`:** kekuatan wajib, aturan pakai seperti `1-0-0` boleh ikut dan hanya dinilai sebagai bonus. Lihat D4 di PIPELINE.
-- [ ] **Model:** mulai dari 1.7B. Pindah ke Qwen3-4B (unduhan 2,4 GB) hanya kalau skor evaluasi buruk, lalu bandingkan keduanya di Decision Log.
-- [ ] **Reviewer tanpa GPU:** simpan jawaban asli model di repo sebagai mode *replay*, supaya bisa dijalankan tanpa llama.cpp.
-- [ ] **Biaya:** biaya API $0. Jumlah token tetap dicatat, ditambah estimasi dengan harga acuan yang bisa diubah.
-- [x] **HCT di catatan 02:** `uncertain`, karena baru dibahas.
-- [x] **Diagnosis (Hypertonie, Zystitis):** skema tidak punya field-nya, jadi tidak dipaksa masuk gejala. Alasannya ditulis di Decision Log.
-- [x] **Bahasa:** isi hasil tetap Jerman seperti catatan asli. Flag dalam Inggris (default) atau Jerman untuk dokter.
-- [x] **Knöchelödem di catatan 02:** masuk `allergies_or_warnings`, karena alasan Amlodipin dihentikan, bukan gejala saat ini.
-- [x] **Sturz di catatan 03:** kejadian, bukan gejala. Masuk flag bersama surat RS yang belum ada.
-- [ ] **Exanthem 2018 di catatan 04:** bagian dari peringatan alergi. `symptoms` kosong.
-- [ ] **Nama obat di catatan 05:** tetap `Metf...`. "Mungkin Metformin" hanya di flag.
-- [ ] **Pause vor KM-CT di catatan 05:** masuk `follow_up_actions`, ditambah flag verifikasi.
-- [x] **Ibuprofen di catatan 01:** `active`, karena dipakai bila perlu ("b. Bed."). "Bisher" juga bisa berarti "sampai sekarang", jadi alternatifnya `uncertain`.
-- [ ] **Umstellung di catatan 02:** masuk `follow_up_actions` dengan kata "besprochen", supaya terlihat baru dibahas.
-- [ ] **Verifikasi dosis dan termin di catatan 05:** masuk `follow_up_actions`, karena catatan memintanya secara eksplisit.
+- [x] **Stack:** Pydantic, LangChain (`ChatOpenAI` and structured output), and a `for` loop with at most 2 retries. No LangGraph or FastAPI.
+- [x] **Content of `dose`:** the strength is required; a schedule such as `1-0-0` may be included and only counts as a bonus. See D4 in PIPELINE.
+- [ ] **Model:** start with 1.7B. Move to Qwen3-4B (2.4 GB download) only if the evaluation score is poor, then compare both in the Decision Log.
+- [ ] **Reviewer without a GPU:** keep the real model answers in the repo as a *replay* mode, so it runs without llama.cpp.
+- [ ] **Cost:** the API cost is $0. Token counts are still recorded, with an estimate based on a reference price that can be changed.
+- [x] **HCT in note 02:** `uncertain`, because it was only discussed.
+- [x] **Diagnoses (Hypertonie, Zystitis):** the schema has no field for them, so they are not forced into symptoms. The reason goes into the Decision Log.
+- [x] **Language:** the extracted content stays in German, as in the original note. Flags are in English (default) or in German for doctors.
+- [x] **Knöchelödem in note 02:** goes into `allergies_or_warnings`, because it is the reason Amlodipin was stopped, not a current symptom.
+- [x] **Sturz in note 03:** an event, not a symptom. It goes into the flag about the missing hospital letter.
+- [ ] **Exanthem 2018 in note 04:** part of the allergy warning. `symptoms` is empty.
+- [ ] **Medication name in note 05:** stays `Metf...`. "Possibly Metformin" only appears in a flag.
+- [ ] **Pause vor KM-CT in note 05:** goes into `follow_up_actions`, plus a verification flag.
+- [x] **Ibuprofen in note 01:** `active`, because it is taken when needed ("b. Bed."). "Bisher" can also mean "until now", so the alternative is `uncertain`.
+- [ ] **Umstellung in note 02:** goes into `follow_up_actions` with the word "besprochen", so it is clear that it was only discussed.
+- [ ] **Verification of dose and appointment in note 05:** goes into `follow_up_actions`, because the note asks for it explicitly.
 
-## 8. Perbaikan ke depan
+## 8. Future improvements
 
-1. **Model lebih besar untuk kasus HCT.** Di catatan 02, model 1.7B menjawab HCT `active`, padahal baru dibahas (`besprochen`).
-   - **Sudah dicoba:** tiga versi prompt, dan bertanya ulang tanpa memaksa jawaban. Tanpa thinking, HCT tidak pernah menjadi `uncertain`. Bertanya ulang untuk semua obat bahkan mengubah Ibuprofen yang sudah benar.
-   - **Dugaan:** model yang lebih besar, misalnya Qwen3-4B, lebih memahami konteks. Ini belum dites.
-   - **Cara membuktikan:** ganti `LLM_MODEL`, jalankan `uv run python experiment.py`, lalu bandingkan kolom Status di `PROMPT_LOG.md`. Berhasil kalau status menjadi 6/6 tanpa menurunkan kolom lain.
-2. **Kamus nama obat** untuk menemukan obat yang terlewat, misalnya `Metf...` di mode thinking.
-
-## 9. Catatan saya
-
+1. **A larger model for the HCT case.** In note 02, the 1.7B model answers `active` for HCT, although it was only discussed (`besprochen`).
+   - **Already tried:** three prompt versions, and asking again without forcing an answer. Without thinking, HCT never became `uncertain`. Asking again about all medications even changed Ibuprofen, which was already correct.
+   - **Assumption:** a larger model, such as Qwen3-4B, understands the context better. This has not been tested.
+   - **How to prove it:** change `LLM_MODEL`, run `uv run python experiment.py`, and compare the Status column in `PROMPT_LOG.md`. It is a success if the status reaches 6/6 without lowering the other columns.
+2. **A dictionary of medication names** to find missed medications, such as `Metf...` in thinking mode.

@@ -1,302 +1,303 @@
-# Rancangan Pipeline
+# Pipeline design
 
-Pelengkap [PLANNING.md](PLANNING.md). **Status: draf untuk dievaluasi. Keputusan `schema.py` selesai (D4, D13-D15).**
+Companion to [PLANNING.md](PLANNING.md). **Status: working document.** The open decisions are the unticked ones in section 8.
 
-Cara pakai: baca per langkah, lalu centang keputusan `D1`-`D15` di bagian 8 atau ubah langsung.
+How to use it: read it step by step, then tick the decisions `D1`-`D18` in section 8 or edit them directly.
 
-## 1. Alur lengkap
+## 1. Complete flow
 
-Satu fungsi di `app/pipeline.py`, dijalankan untuk tiap catatan. Ini ringkasan kodenya:
+One function in `app/pipeline.py`, run once per note. This is a summary of the code:
 
 ```python
 MAX_CALLS = 3
 
 for _ in range(MAX_CALLS):
-    reply = ask(note, previous, errors)        # satu-satunya yang memakai AI
-    answer, errors = validate(reply.content)   # bentuk JSON benar?
+    reply = ask(note, previous, errors)        # the only step that uses AI
+    answer, errors = validate(reply.content)   # is the shape of the JSON right?
     if answer:
-        errors = ground(answer, note)          # isi cocok dengan catatan? hanya melapor
-    # skor = jumlah masalah; jawaban dengan skor terendah disimpan sebagai best
+        errors = ground(answer, note)          # does the content match the note? only reports
+    # score = number of problems; the answer with the lowest score is kept as best
     if not errors or reply.content == previous:
-        break                                  # selesai, atau model hanya mengulang
+        break                                  # done, or the model only repeats itself
     previous = reply.content
 
 result, log = clean(best, note) if best else fallback()
 result, flags_added = add_flags(result, note, log, language)
 ```
 
-- **Jatah:** 3 panggilan model per catatan (1 awal + 2 retry), dipakai bersama oleh `validate` dan `ground`.
-- **Jawaban terbaik:** setiap jawaban yang lolos `validate` diberi skor, yaitu jumlah masalahnya. Skor terendah dipakai; kalau sama, yang lebih awal. Jawaban bagus tidak hilang karena percobaan berikutnya lebih buruk atau rusak.
-- **Berhenti lebih awal:** kalau model mengulang jawaban yang persis sama.
+- **Budget:** 3 model calls per note (1 first try + 2 retries), shared by `validate` and `ground`.
+- **Best answer:** every answer that passes `validate` gets a score, the number of its problems. The lowest score wins; on a tie, the earlier one. A good answer is not lost because a later try is worse or broken.
+- **Early stop:** if the model repeats exactly the same answer.
 
-## 2. Data yang dihasilkan
+## 2. Data produced
 
-Fungsi pipeline mengembalikan dua hal:
+The pipeline function returns two things:
 
-- **`result`:** JSON sesuai soal, persis 5 field.
-- **Metadata untuk evaluasi:**
+- **`result`:** JSON as the exercise asks, exactly 5 fields.
+- **Metadata for the evaluation:**
 
-| Isi | Keterangan |
+| Content | Description |
 |---|---|
-| `scores` | jumlah masalah tiap percobaan; `None` berarti bentuk JSON salah |
-| `latency_ms`, `tokens` | jumlah dari semua percobaan |
-| `guard_log` | nilai yang diubah atau dibuang, beserta alasannya |
-| `flags_added` | flag yang ditambahkan kode, terpisah dari flag model |
-| `used_fallback` | ya atau tidak |
+| `scores` | number of problems per try; `None` means the shape of the JSON was wrong |
+| `latency_ms`, tokens | sum over all tries |
+| `first_answer` | raw text of the first reply, before any retry or cleaning |
+| `guard_log` | values that were changed or removed, with the reason |
+| `flags_added` | flags added by code, separate from the flags of the model |
+| `used_fallback` | yes or no |
 
-## 3. Langkah 1: `extract`
+## 3. Step 1: `extract`
 
-**Tujuan:** meminta usulan jawaban dari model.
+**Goal:** ask the model to propose an answer.
 
-**Masuk:** `text`, `errors`, `raw` sebelumnya. **Keluar:** `raw`, `attempts`, `latency_ms`, `tokens`.
+**In:** the note, the previous answer, and its `errors`. **Out:** raw answer, latency, tokens.
 
-**Langkah kerja**
+**How it works**
 
-1. Susun pesan: aturan (system) dan catatan (user). Catatan diberi pembatas dan diperlakukan sebagai data, bukan perintah.
-2. Kalau retry, tambahkan jawaban sebelumnya dan daftar `errors`.
-3. Panggil model lewat `ChatOpenAI` dengan temperature 0, batas token, batas waktu, dan structured output (lihat di bawah).
-4. Simpan jawaban, latency, dan token. Jawaban belum dinilai di sini.
+1. Build the messages: rules (system) and note (user). The note is delimited and treated as data, not as instructions.
+2. On a retry, add the previous answer and the list of `errors`.
+3. Call the model through `ChatOpenAI` with temperature 0, a token limit, a time limit, and structured output (see below).
+4. Keep the answer, latency, and tokens. The answer is not judged here.
 
-**Structured output dengan LangChain**
+**Structured output with LangChain**
 
 ```python
 llm.with_structured_output(
-    ExtractionResult.model_json_schema(),   # skema dari Pydantic, bukan class-nya
+    ExtractionResult.model_json_schema(),   # the schema from Pydantic, not the class
     method="json_schema",
     strict=True,
     include_raw=True,
 )
 ```
 
-Yang dikirim adalah JSON schema dari Pydantic, bukan class `ExtractionResult` langsung. Sudah dites dengan server tiruan: kalau class-nya yang dikirim, jawaban yang salah langsung menjadi exception, sehingga jawaban mentah dan jumlah tokennya hilang. Keduanya dibutuhkan untuk retry dan evaluasi. Validasi Pydantic tetap dilakukan di langkah `validate`.
+What is sent is the JSON schema from Pydantic, not the class `ExtractionResult` itself. This was tested with a fake server: when the class is passed, a wrong answer immediately becomes an exception, and the raw answer and its token counts are lost. Both are needed for the retry and the evaluation. Pydantic validation still happens in the `validate` step.
 
-**Aturan dalam prompt**
+**Rules in the prompt**
 
-- Salin kata dari catatan. Jangan menerjemahkan, melengkapi singkatan, atau menghitung tanggal.
-- `dose` berisi kekuatan obat, misalnya `5mg`. Kalau aturan pakai tertulis tepat setelahnya, salin juga, misalnya `5mg 1-0-0`. Pakai `null` kalau kekuatannya tidak ada atau tidak jelas.
-- Arti status:
+- Copy words from the note. Do not translate, complete abbreviations, or calculate dates.
+- `dose` is the strength of the medication, such as `5mg`. If a schedule is written directly after it, copy it too, such as `5mg 1-0-0`. Use `null` if the strength is missing or unclear.
+- Meaning of the status:
 
-| Status | Arti |
+| Status | Meaning |
 |---|---|
-| `active` | sedang dipakai |
-| `stopped` | sudah dihentikan |
-| `prescribed` | baru diresepkan |
-| `uncertain` | baru dibahas atau tidak jelas |
+| `active` | currently taken |
+| `stopped` | no longer taken |
+| `prescribed` | newly prescribed |
+| `uncertain` | only discussed, or unclear |
 
-- Gejala yang disangkal ("kein ...") dan diagnosis tidak masuk `symptoms`.
-- Alergi bukan obat yang dipakai.
+- Denied symptoms ("kein ...") and diagnoses do not go into `symptoms`.
+- An allergy is not a medication that is taken.
 
-**Kalau gagal**
+**If it fails**
 
-| Kejadian | Tindakan |
+| Event | Action |
 |---|---|
-| Server mati, timeout, atau key ditolak | `ModelUnavailable` dengan pesan yang jelas, tanpa API key. Tidak masuk `fallback` |
-| Jawaban terpotong karena batas token | LangChain melempar `LengthFinishReasonError`; ditangkap dan dihitung sebagai jawaban tidak valid, lalu retry |
+| Server down, timeout, or key refused | `ModelUnavailable` with a clear message, without the API key. Does not go to `fallback` |
+| Answer cut off by the token limit | LangChain raises `LengthFinishReasonError`; it is caught and counted as an invalid answer, then retried |
 
-**Mode replay:** jawaban diambil dari `data/replay_thinking_off.json` atau `data/replay_thinking_on.json`, dengan kunci dari seluruh pesan yang dikirim (prompt, catatan, jawaban sebelumnya, dan pesan error). Kalau prompt diubah, rekaman tidak cocok lagi dan harus direkam ulang. Mengubah `flag` tidak merusak rekaman. Mengubah `validate` atau `ground` bisa merusaknya kalau pesan error retry ikut berubah.
+**Replay mode:** answers are read from `data/replay_thinking_off.json` or `data/replay_thinking_on.json`. The key is built from all messages that are sent (prompt, note, previous answer, and error messages). If the prompt changes, the recording no longer matches and must be made again. Changing `flag` does not break the recording. Changing `validate` or `ground` can break it if the error messages of a retry change.
 
-**Yang bisa kamu kontrol:** prompt, model, temperature, batas token, batas waktu.
+**What you can control:** prompt, model, temperature, token limit, time limit.
 
-## 4. Langkah 2: `validate`
+## 4. Step 2: `validate`
 
-**Tujuan:** memastikan bentuk jawaban benar. Kebenaran isinya belum dicek.
+**Goal:** make sure the shape of the answer is right. Whether the content is true is not checked yet.
 
-**Masuk:** `raw`. **Keluar:** `answer` atau `errors`.
+**In:** the raw answer. **Out:** `answer` or `errors`.
 
-**Yang dicek dengan Pydantic**
+**Checked with Pydantic**
 
-1. Jawaban bisa dibaca sebagai JSON.
-2. Kelima field ada, tanpa field tambahan.
-3. Tipe data tepat, tanpa konversi otomatis (angka `400` bukan string `"400mg"`).
-4. `status` salah satu dari 4 pilihan.
+1. The answer can be read as JSON.
+2. All five fields are there, without extra fields.
+3. The types are exact, without automatic conversion (the number `400` is not the string `"400mg"`).
+4. `status` is one of the 4 options.
 
-String kosong dan format dosis tidak ditolak di sini, tetapi diurus `guards.py` (D13, D14). Dengan begitu, satu nilai yang salah tidak menghapus seluruh jawaban.
+Empty strings and the format of a dose are not rejected here. `guards.py` handles them (D13, D14), so that one wrong value does not discard the whole answer.
 
-**Contoh**
+**Examples**
 
-| Jawaban model | Hasil | Pesan untuk retry |
+| Model answer | Result | Message for the retry |
 |---|---|---|
-| `"status": "aktiv"` | ditolak | status harus active, stopped, prescribed, atau uncertain |
-| `"dose": 400` | ditolak | dose harus string atau null |
-| tidak ada `uncertainty_flags` | ditolak | field uncertainty_flags wajib ada |
-| `Metformin`, `"1000mg"`, `active` | **lolos** | bentuknya benar; isinya ditangkap `ground` |
+| `"status": "aktiv"` | rejected | status must be active, stopped, prescribed, or uncertain |
+| `"dose": 400` | rejected | dose must be a string or null |
+| no `uncertainty_flags` | rejected | the field uncertainty_flags is required |
+| `Metformin`, `"1000mg"`, `active` | **passes** | the shape is right; `ground` catches the content |
 
-**Yang bisa kamu kontrol:** skema dan jumlah retry.
+**What you can control:** the schema and the number of retries.
 
-## 5. Langkah 3: `ground`
+## 5. Step 3: `ground`
 
-**Tujuan:** memastikan isi jawaban benar-benar berasal dari catatan.
+**Goal:** make sure the content of the answer really comes from the note.
 
-**Masuk:** `candidate`, `text`. **Keluar:** `errors` (retry kalau ada isinya). `ground` hanya melaporkan. Setelah loop, `clean` mengubah nilai dan menghasilkan `result` dan `guard_log`.
+**In:** the answer and the note. **Out:** `errors` (retry if there are any). `ground` only reports. After the loop, `clean` changes values and produces the `result` and the `guard_log`.
 
-**Langkah kerja**
+**How it works**
 
-1. Samakan penulisan catatan dan jawaban: huruf kecil, `ä/ae`, `ö/oe`, `ü/ue`, spasi (`400 mg` = `400mg`).
-2. Lewati hal yang jawabannya sudah pasti (tabel A). Ini tidak memicu retry dan dibereskan oleh `clean`.
-3. Cek sisanya (tabel B). Kalau ada masalah dan jatah masih ada, kirim `errors` dan retry.
-4. Setelah loop selesai, `clean` menjalankan tabel A dan tindakan akhir di tabel B.
-5. Validasi ulang hasilnya dengan Pydantic.
+1. Bring the note and the answer into the same spelling: lower case, `ä/ae`, `ö/oe`, `ü/ue`, spaces (`400 mg` = `400mg`).
+2. Skip things whose answer is already certain (table A). They do not cause a retry and are settled by `clean`.
+3. Check the rest (table B). If there is a problem and calls are left, send the `errors` and retry.
+4. After the loop, `clean` applies table A and the final actions of table B.
+5. Validate the result with Pydantic again.
 
-**A. Diperbaiki `clean`, tanpa retry**
+**A. Fixed by `clean`, without a retry**
 
-| Kondisi | Tindakan |
+| Condition | Action |
 |---|---|
-| Nama obat diikuti `...`, atau dosisnya diikuti `?` | dosis `null`, status `uncertain`, + flag |
-| Obat sama persis tertulis dua kali | digabung; versi dengan aturan pakai yang disimpan |
-| Dosis berisi string kosong | dianggap `null`, lalu diperiksa seperti `null` biasa; dicatat di `guard_log` |
-| Item kosong dalam daftar | dibuang; dicatat di `guard_log` |
-| Aturan pakai pada `dose` tidak dikenal atau tidak cocok dengan catatan | dipotong, sisakan kekuatannya; dicatat di `guard_log` |
+| Medication name followed by `...`, or dose followed by `?` | dose `null`, status `uncertain`, + flag |
+| Exactly the same medication listed twice | merged; the version with the schedule is kept (planned, not written yet) |
+| Dose is an empty string | treated as `null`, then checked like any `null`; recorded in `guard_log` |
+| Empty item in a list | removed; recorded in `guard_log` |
+| Schedule in `dose` is unknown or does not match the note | cut off, only the strength stays; recorded in `guard_log` |
 
-**B. Retry dulu**
+**B. Retry first**
 
-| Masalah | Tindakan akhir kalau jatah habis |
+| Problem | Final action when no calls are left |
 |---|---|
-| Nama obat kosong, atau tidak ada sebagai kata utuh di catatan | obat dibuang + flag |
-| Kekuatan dosis tidak muncul tepat setelah nama obatnya, atau tanpa satuan | dosis `null` + flag |
-| Dosis `null`, padahal catatan menulisnya dengan jelas | tetap `null` + flag |
-| Obat sama dengan status berbeda | digabung, status `uncertain`, + flag |
-| Kata pada gejala tidak ada di catatan | gejala dibuang + flag |
-| Gejala disangkal ("kein ...") | gejala dibuang + flag |
-| Kata, angka, atau tanggal pada tindak lanjut tidak ada di catatan | item dibuang + flag |
-| Kata pada alergi atau peringatan tidak ada di catatan | **tetap ditampilkan** + flag |
+| Medication name is empty, or is not a whole word in the note | medication removed + flag |
+| Strength does not appear directly after the medication name, or has no unit | dose `null` + flag |
+| Dose is `null`, although the note states it clearly | stays `null` + flag |
+| Same medication with a different status | merged, status `uncertain`, + flag (planned, D6) |
+| A word of a symptom is not in the note | symptom removed + flag |
+| Symptom is denied ("kein ...") | symptom removed + flag |
+| A word, number, or date in a follow-up is not in the note | item removed + flag |
+| A word in an allergy or warning is not in the note | **still shown** + flag (planned, D8) |
 
-**Isi `dose`: kekuatan wajib, aturan pakai bonus**
+**Content of `dose`: strength required, schedule as a bonus**
 
-Aturan pakai diterima kalau bentuknya dikenal (`1-0-0`, `b. Bed.`, `Einmalgabe`) dan tertulis tepat setelah kekuatan obat itu di catatan.
+A schedule is accepted if its form is known (`1-0-0`, `b. Bed.`, `Einmalgabe`) and it is written directly after the strength of that medication in the note.
 
-| Jawaban untuk Ramipril | Tindakan | Evaluasi |
+| Answer for Ramipril | Action | Evaluation |
 |---|---|---|
-| `5mg 1-0-0` | diterima | lulus + bonus |
-| `5mg` | diterima | lulus, tanpa bonus |
-| `5mg 1-0-1` | dipotong jadi `5mg`, tanpa retry | lulus, tanpa bonus |
-| `10mg 1-0-0` | retry, lalu `null` + flag | gagal kalau akhirnya `null` |
+| `5mg 1-0-0` | accepted | pass + bonus |
+| `5mg` | accepted | pass, no bonus |
+| `5mg 1-0-1` | cut to `5mg`, no retry | pass, no bonus |
+| `10mg 1-0-0` | retry, then `null` + flag | no pass if it ends as `null` |
 
-Flag tidak mengulang nilai yang dibuang, supaya dosis atau tanggal karangan tidak muncul lagi di hasil. Nilai aslinya hanya ada di `guard_log`. Flag buatan model yang memuat angka di luar catatan juga dibuang.
+A flag does not repeat the removed value, so that an invented dose or date does not show up in the result again. The original value is only in `guard_log`. Flags written by the model that contain a number that is not in the note are removed too.
 
-**Hasil uji aturan pada catatan asli** (script sementara, jawaban model disimulasikan)
+**Results of testing the rules on the real notes** (temporary script, simulated model answers)
 
-| Catatan | Usulan | Hasil |
+| Note | Proposal | Result |
 |---|---|---|
-| 01 | Ibuprofen `400 mg` | lolos |
-| 01 | Ibuprofen `600mg` | ditolak, catatan menulis 400mg |
-| 01 | gejala `trockener Reizhusten` | lolos, walau catatan menulis "trockenen" |
-| 01 | gejala `Fieber` | ditolak, disangkal |
-| 02 | HCT `5mg` (tertukar dengan Ramipril) | ditolak, catatan menulis 12.5mg |
-| 04 | obat `Penicillin` | ditolak, hanya ada sebagai "Penicillinallergie" |
-| 04 | gejala `Dysurie` | ditolak, tidak ada di catatan |
-| 05 | `Metformin` `1000mg` | ditolak, nama tidak ada di catatan |
-| 05 | `Metf...` `1000` | dosis `null`, status `uncertain` |
+| 01 | Ibuprofen `400 mg` | passes |
+| 01 | Ibuprofen `600mg` | rejected, the note says 400mg |
+| 01 | symptom `trockener Reizhusten` | passes, although the note says "trockenen" |
+| 01 | symptom `Fieber` | rejected, denied |
+| 02 | HCT `5mg` (swapped with Ramipril) | rejected, the note says 12.5mg |
+| 04 | medication `Penicillin` | rejected, only appears as "Penicillinallergie" |
+| 04 | symptom `Dysurie` | rejected, not in the note |
+| 05 | `Metformin` `1000mg` | rejected, the name is not in the note |
+| 05 | `Metf...` `1000` | dose `null`, status `uncertain` |
 
-**Celah yang ditemukan dari uji ini**
+**Gaps found by this test**
 
-- **"Fieber" muncul dua kali di catatan 01:** "kein Fieber" dan "bei Fieber > 38.5 C". Karena itu, gejala ditolak kalau *salah satu* kemunculannya disangkal. Risikonya: "gestern kein Fieber, heute Fieber" ikut ditolak, tetapi tetap diberi flag.
-- **Kata yang ada di catatan belum tentu benar perannya.** `Nitrit` atau `KM-CT` sebagai obat, dan `Hypertonie` sebagai gejala, tetap lolos. Ini dijaga oleh prompt dan diukur oleh evaluasi.
-- **Status hanya diperiksa untuk obat yang dihentikan (C4).** Kalimat `Abgesetzt: Amlodipin 5mg` belum terdeteksi, karena kode hanya membaca teks setelah nama obat. Kesalahan status lain diukur oleh evaluasi.
-- **Format dosis lain berakhir `null`,** misalnya `(400mg)`, `Tabl. 400mg`, `5/12.5mg`, atau `20 Tropfen`. Ini aman, tetapi dosis yang benar ikut hilang.
+- **"Fieber" appears twice in note 01:** "kein Fieber" and "bei Fieber > 38.5 C". A symptom is therefore rejected if *any* of its mentions is denied. The risk: "gestern kein Fieber, heute Fieber" is rejected too, but it still gets a flag.
+- **A word that is in the note does not always have the right role.** `Nitrit` or `KM-CT` as a medication, and `Hypertonie` as a symptom, still pass. The prompt guards against this and the evaluation measures it.
+- **The status is only checked for stopped medications (C4).** The sentence `Abgesetzt: Amlodipin 5mg` is not detected yet, because the code only reads the text after the medication name. Other status errors are measured by the evaluation.
+- **Other dose formats end up as `null`,** such as `(400mg)`, `Tabl. 400mg`, `5/12.5mg`, or `20 Tropfen`. This is safe, but the correct dose is lost.
 
-**Yang bisa kamu kontrol:** daftar satuan, daftar bentuk aturan pakai, aturan tabel A dan B, dan pengecualian alergi.
+**What you can control:** the list of units, the list of schedule forms, the rules in tables A and B, and the exception for allergies.
 
-## 6. Langkah 4: `flag`
+## 6. Step 4: `flag`
 
-**Tujuan:** menjamin hal yang tidak jelas selalu terlihat, walaupun model tidak menyebutnya.
+**Goal:** make sure that anything unclear is always visible, even if the model does not mention it.
 
-**Masuk:** `result`, `text`. **Keluar:** `result` dengan `uncertainty_flags` yang lengkap.
+**In:** the `result` and the note. **Out:** the `result` with complete `uncertainty_flags`.
 
-**Langkah kerja**
+**How it works**
 
-1. Cari penanda di catatan dan tambahkan flag-nya.
-2. Pastikan setiap obat yang `uncertain` atau dosisnya `null` punya flag.
-3. Kalau daftar obat kosong, tambahkan flag bahwa ini bukan berarti pasien tidak minum obat.
-4. Hapus flag yang sama persis.
+1. Look for markers in the note and add their flags.
+2. Make sure every medication that is `uncertain` or has a `null` dose has a flag.
+3. If the medication list is empty, add a flag that this does not mean the patient takes none.
+4. Remove flags that are exactly the same.
 
-Langkah ini hanya menambah dan merapikan flag. Field lain tidak disentuh.
+This step only adds and tidies flags. Other fields are not touched.
 
-| Penanda | Arti flag | Muncul di catatan |
+| Marker | Meaning of the flag | Appears in note |
 |---|---|---|
-| `V.a.` | baru dugaan | 04 |
-| `nicht gesichert` | belum dipastikan | 04 |
-| `unleserlich`, `unvollständig` | catatan tidak terbaca atau tidak lengkap | 05 |
-| `verifiziert` | catatan sendiri meminta verifikasi | 05 |
-| `?` | nilai diragukan penulis | 05 |
-| tanggal tanpa tahun (`14.05.`) | tahun tidak ada | 05 |
-| `liegt noch nicht vor` | dokumen belum ada | 03 |
-| `kommenden` + hari | tanggal relatif, tanggal catatan tidak diketahui | 03 |
-| `besprochen` | baru dibahas, belum tentu diresepkan | 02 |
-| `selbst abgesetzt` | dihentikan sendiri oleh pasien | 02 |
+| `V.a.` | only suspected | 04 |
+| `nicht gesichert` | not confirmed | 04 |
+| `unleserlich`, `unvollständig` | the note is illegible or incomplete | 05 |
+| `verifiziert` | the note itself asks for verification | 05 |
+| `?` | the author doubts the value | 05 |
+| date without a year (`14.05.`) | the year is missing | 05 |
+| `liegt noch nicht vor` | the document is not available yet | 03 |
+| `kommenden` + day | relative date, and the date of the note is unknown | 03 |
+| `besprochen` | only discussed, not necessarily prescribed | 02 |
+| `selbst abgesetzt` | stopped by the patient | 02 |
 
-Catatan 01 tidak memicu penanda apa pun. Ini berguna untuk mengecek bahwa sistem tidak asal memberi flag.
+Note 01 does not trigger any marker. This is useful to check that the system does not flag everything.
 
-**Batasan:** daftar ini disusun dari 5 catatan yang sama dengan bahan evaluasi. Catatan baru bisa memakai istilah lain. Tulis ini dengan jujur di Decision Log.
+**Limit:** this list was written from the same 5 notes that are used in the evaluation. New notes may use other terms.
 
-**Yang bisa kamu kontrol:** daftar penanda dan kalimat flag.
+**What you can control:** the list of markers and the wording of the flags.
 
-## 7. Langkah 5: `fallback`
+## 7. Step 5: `fallback`
 
-**Tujuan:** tetap memberi hasil yang valid dan jujur saat semua percobaan gagal.
+**Goal:** still give a valid and honest result when every try fails.
 
-**Masuk:** tidak ada kandidat setelah 3 percobaan. **Keluar:** `result` kosong dan `used_fallback`.
+**In:** no candidate after 3 tries. **Out:** an empty `result` and `used_fallback`.
 
-1. Isi keempat daftar lain dengan `[]`.
-2. Isi `uncertainty_flags` dengan "ekstraksi otomatis gagal, baca catatan asli".
-3. Lanjut ke `flag`, sehingga penanda dari catatan tetap muncul.
+1. Fill the other four lists with `[]`.
+2. Fill `uncertainty_flags` with "automatic extraction failed, read the original note".
+3. Continue with `flag`, so that the markers from the note still appear.
 
-Evaluasi menghitung fallback sebagai kegagalan, bukan keberhasilan.
+The evaluation counts a fallback as a failure, not as a success.
 
-**Yang bisa kamu kontrol:** kalimat flag.
+**What you can control:** the wording of the flag.
 
-## 8. Keputusan
+## 8. Decisions
 
-Centang kalau setuju, atau ubah langsung.
+Tick to agree, or edit directly.
 
-- [x] **D1. Jatah:** maksimal 3 panggilan per catatan, dipakai bersama `validate` dan `ground`.
-- [x] **D2. Jawaban terbaik:** dipilih dengan skor, yaitu jumlah masalah paling sedikit. Kelemahan: model yang menghapus obat yang salah mendapat skor 0, jadi kelengkapan harus dicek oleh evaluasi.
-- [ ] **D3. Server mati:** script berhenti dengan error jelas, bukan `fallback`.
-- [x] **D4. Isi `dose`:** kekuatan wajib (`5mg`), aturan pakai boleh ikut (`5mg 1-0-0`) dan hanya dinilai sebagai bonus. Aturan pakai yang dikarang dipotong. Konsekuensinya, format `dose` tidak selalu seragam.
-- [x] **D5. Dosis atau nama yang meragukan:** langsung `null` dan `uncertain`, tanpa retry.
-- [ ] **D6. Obat dobel dengan status berbeda:** retry, lalu digabung menjadi `uncertain`.
-- [x] **D7. Gejala yang disangkal:** ditolak kalau salah satu kemunculannya disangkal.
-- [ ] **D8. Alergi yang tidak cocok:** tetap ditampilkan dengan flag. Risikonya, alergi karangan model bisa ikut tampil.
-- [x] **D9. Status yang salah:** kalau catatan menulis `abgesetzt` di bagian kalimat obat itu tetapi status bukan `stopped`, retry, lalu `uncertain` (C4). Kesalahan status lain tidak dikoreksi kode, hanya diukur evaluasi.
-- [x] **D10. Nilai yang dibuang:** hanya dicatat di `guard_log`, tidak ditulis di flag.
-- [x] **D11. Penanda flag:** pakai 10 penanda di bagian 6, sebagai jaring pengaman. Flag dari model tetap dipertahankan, dan flag tambahan dari kode dicatat terpisah supaya kemampuan asli model tetap terlihat.
-- [x] **D12. Bahasa:** isi hasil Jerman seperti catatan. Flag dari kode tersedia dalam Inggris (default, untuk programmer) dan Jerman (untuk dokter).
-- [x] **D13. Format dosis:** diperiksa di `guards.py`, bukan dengan pola di skema. Skema hanya melihat bentuk, jadi `HCT 5mg` atau `1000mg` karangan akan lolos. Pola di skema juga bisa membuat seluruh jawaban ditolak karena satu dosis.
-- [x] **D14. String kosong:** skema menerimanya, `guards.py` merapikan dan mencatatnya. Retry hanya kalau informasinya memang ada di catatan atau nama obatnya kosong. Hasil akhir tidak pernah berisi string kosong.
-- [x] **D18. HCT `active` di catatan 02:** status dari model dibiarkan, tanpa aturan kata `besprochen`, supaya model yang memutuskan dan batasnya terlihat. Flag `'HCT 12.5mg besprochen'` tetap muncul. Evaluasi menilainya salah. Aturan `abgesetzt` (C4) dipertahankan, karena obat yang sudah dihentikan tetapi tampil aktif lebih berbahaya.
-- [x] **D17. Thinking:** satu model dengan dua mode, dipilih lewat `--thinking on` atau `off` sesuai tugasnya. Default `off`. Hasil ukurnya ada di [PROMPT_LOG.md](PROMPT_LOG.md).
-- [x] **D16. Jawaban berulang:** kalau model mengulang jawaban yang persis sama, loop berhenti.
-- [x] **D15. Arti field dan status:** ditulis di prompt (`llm.py`) saja, karena tidak semua server meneruskan deskripsi skema ke model.
+- [x] **D1. Budget:** at most 3 calls per note, shared by `validate` and `ground`.
+- [x] **D2. Best answer:** chosen by score, the lowest number of problems. Weakness: a model that deletes the wrong medication gets a score of 0, so completeness must be checked by the evaluation.
+- [ ] **D3. Server down:** the script stops with a clear error, not with `fallback`.
+- [x] **D4. Content of `dose`:** the strength is required (`5mg`), a schedule may be included (`5mg 1-0-0`) and only counts as a bonus. An invented schedule is cut off. As a consequence, the format of `dose` is not always uniform.
+- [x] **D5. Doubtful dose or name:** directly `null` and `uncertain`, without a retry.
+- [ ] **D6. Same medication with a different status:** retry, then merge as `uncertain`.
+- [x] **D7. Denied symptom:** rejected if any of its mentions is denied.
+- [ ] **D8. Allergy that does not match:** still shown, with a flag. The risk is that an allergy invented by the model is shown too.
+- [x] **D9. Wrong status:** if the note says `abgesetzt` in the clause of that medication but the status is not `stopped`, retry, then `uncertain` (C4). Other status errors are not corrected by code, only measured by the evaluation.
+- [x] **D10. Removed values:** only recorded in `guard_log`, not written in a flag.
+- [x] **D11. Flag markers:** use the 10 markers in section 6 as a safety net. Flags from the model are kept, and flags added by code are recorded separately, so that the model's own ability stays visible.
+- [x] **D12. Language:** the extracted content is in German, as in the note. Flags from code are available in English (default, for developers) and German (for doctors).
+- [x] **D13. Format of the dose:** checked in `guards.py`, not with a pattern in the schema. The schema only sees the shape, so `HCT 5mg` or an invented `1000mg` would pass. A pattern in the schema could also reject a whole answer because of one dose.
+- [x] **D14. Empty strings:** the schema accepts them; `guards.py` tidies and records them. Retry only if the information is in the note or the medication name is empty. The final result never contains an empty string.
+- [x] **D15. Meaning of fields and status:** written only in the prompt (`llm.py`), because not every server passes schema descriptions on to the model.
+- [x] **D16. Repeated answer:** if the model repeats exactly the same answer, the loop stops.
+- [x] **D17. Thinking:** one model with two modes, selected with `--thinking on` or `off` depending on the task. The default is `off`. Measurements are in [PROMPT_LOG.md](PROMPT_LOG.md).
+- [x] **D18. HCT `active` in note 02:** the status from the model is kept, without a rule for the word `besprochen`, so that the model decides and its limit stays visible. The flag `'HCT 12.5mg besprochen'` still appears. The evaluation marks it as wrong. The `abgesetzt` rule (C4) stays, because a stopped medication that is shown as active is more dangerous.
 
-## 9. Prioritas masalah untuk `guards.py`
+## 9. Priorities for `guards.py`
 
-**C1-C7 sudah ditulis dan dites.** C1-C6 ada di `app/guards.py`, C7 di `app/flags.py`.
+**C1-C7 are written and tested.** C1-C6 are in `app/guards.py`, C7 is in `app/flags.py`.
 
-Prinsip: **lebih baik bilang tidak tahu daripada mengarang.** Nilai yang tidak terbukti ada di catatan tidak ditampilkan sebagai fakta.
+Principle: **better to say "unknown" than to invent.** A value that cannot be traced to the note is not shown as a fact.
 
-- **Critical:** informasi salah tampil seolah pasti. Dikerjakan lebih dulu.
-- **Medium:** informasi kurang lengkap atau bertentangan (D6, D8, dosis yang terlewat, diagnosis di gejala).
-- **Light:** kerapian (aturan pakai, string kosong, obat dobel yang persis sama).
+- **Critical:** wrong information that looks certain. Done first.
+- **Medium:** information that is incomplete or contradictory (D6, D8, missed doses, diagnoses in symptoms).
+- **Light:** tidiness (schedule, empty strings, exact duplicates).
 
-| | Masalah critical | Tindakan kalau model tetap salah setelah retry | Status |
+| | Critical problem | Action if the model is still wrong after the retries | Status |
 |---|---|---|---|
-| C1 | nama obat dikarang | obat dibuang + flag | diputuskan |
-| C2 | dosis dikarang atau tertukar | dosis `null` + flag | diputuskan |
-| C3 | tulisan ragu dianggap pasti | `null` + `uncertain`, langsung tanpa retry (D5) | diputuskan |
-| C4 | obat yang dihentikan tampil masih diminum | status `uncertain` + flag (D9) | diputuskan |
-| C5 | gejala disangkal atau dikarang | gejala dibuang + flag (D7) | diputuskan |
-| C6 | tanggal, angka, atau tindakan dikarang di tindak lanjut | item dibuang + flag | diputuskan |
-| C7 | ketidakpastian tidak disebut | kode menambah flag yang belum disebut model (D10-D12) | diputuskan |
+| C1 | invented medication name | medication removed + flag | decided |
+| C2 | invented or swapped dose | dose `null` + flag | decided |
+| C3 | doubtful text treated as certain | `null` + `uncertain`, directly without a retry (D5) | decided |
+| C4 | stopped medication shown as still taken | status `uncertain` + flag (D9) | decided |
+| C5 | denied or invented symptom | symptom removed + flag (D7) | decided |
+| C6 | invented date, number, or action in a follow-up | item removed + flag | decided |
+| C7 | uncertainty is not mentioned | code adds the flag the model did not mention (D10-D12) | decided |
 
-**Aturan gejala (C5) dalam bahasa sederhana**
+**Symptom rules (C5) in plain words**
 
-1. **Akhiran kata boleh beda, katanya tidak.** Catatan `trockenen Reizhusten` cocok dengan `trockener Reizhusten`, tetapi tidak dengan `Husten`.
-2. **Sekali disangkal, tidak ditampilkan.** `Gestern kein Fieber, heute Fieber`: `Fieber` dibuang dan diberi flag, walaupun hari ini demam.
-3. **"kein" dan "ohne" berlaku sampai koma atau titik.** `Keine Atemnot oder Brustschmerzen, aber Herzrasen`: dua yang pertama dibuang, `Herzrasen` diterima.
+1. **The ending of a word may differ, the word may not.** `trockenen Reizhusten` in the note matches `trockener Reizhusten`, but not `Husten`.
+2. **Denied once, not shown.** `Gestern kein Fieber, heute Fieber`: `Fieber` is removed and flagged, although the patient has a fever today.
+3. **"kein" and "ohne" apply until the next comma or full stop.** `Keine Atemnot oder Brustschmerzen, aber Herzrasen`: the first two are removed, `Herzrasen` is accepted.
 
-Batasan: `Fieber verneint` masih lolos karena kata sangkalnya ada setelah gejala. `Kein Fieber aber Husten` tanpa koma membuat `Husten` ikut dibuang.
+Limits: `Fieber verneint` still passes, because the negation comes after the symptom. `Kein Fieber aber Husten` without a comma also removes `Husten`.
 
-**Aturan tindak lanjut (C6):** semua kata dan angka harus ada di catatan. `am Mittwoch` dan `Blutabnahme` ikut tertangkap, bukan hanya tanggal. Batasan: kalimat yang benar dengan kata lain (`Kontrolltermin`) ikut dibuang, dan dosis yang tertukar di dalam kalimat (`Ramipril 12.5mg + HCT 5mg`) masih lolos.
+**Follow-up rule (C6):** every word and number must be in the note. `am Mittwoch` and `Blutabnahme` are caught too, not only dates. Limits: a correct sentence in other words (`Kontrolltermin`) is removed as well, and doses swapped inside a sentence (`Ramipril 12.5mg + HCT 5mg`) still pass.
 
-**Aturan flag (C7):** kode hanya menambah flag untuk kutipan yang belum disebut model. Untuk 5 catatan ini, kode saja sudah cukup untuk memenuhi semua cek flag, jadi evaluasi harus melaporkan flag dari model dan flag dari kode secara terpisah. Kalau tidak, skor flag tidak menunjukkan kemampuan model. Kalimat Jerman belum diperiksa penutur asli.
+**Flag rule (C7):** code only adds flags for quotes the model has not mentioned. For these 5 notes, code alone is enough to pass every flag check, so the evaluation must report flags from the model and flags from code separately. Otherwise the flag score would not show what the model can do. The German sentences have not been checked by a native speaker.
 
-**Pengembangan berikutnya: kamus nama obat.** Kamus dipakai untuk mengenali obat di dalam catatan, sehingga obat yang terlewat dan kata yang bukan obat (misalnya `Nitrit`) bisa terdeteksi. Kamus tidak dipakai untuk melengkapi nama yang terpotong: `Metf...` tetap tidak menjadi `Metformin`.
+**Next development: a dictionary of medication names.** It would recognize medications in the note, so that missed medications and words that are not medications (such as `Nitrit`) can be detected. It would not be used to complete cut-off names: `Metf...` still does not become `Metformin`.

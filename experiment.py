@@ -84,7 +84,7 @@ def run_once(thinking: bool, replay_file: Path | None = None) -> dict:
 
 def table(runs: list[dict]) -> str:
     lines = [
-        "| Prompt | Thinking | Dosis | Status | Isi penting | Flag model | Isi keliru | Panggilan | Detik/catatan | Terlama | Token masuk+keluar | " + " | ".join(PRICES) + " |",
+        "| Prompt | Thinking | Dose | Status | Key content | Model flags | Wrong content | Calls | Seconds/note | Slowest | Tokens in+out | " + " | ".join(PRICES) + " |",
         "|" + "---|" * (11 + len(PRICES)),
     ]
     for run in runs:
@@ -92,7 +92,7 @@ def table(runs: list[dict]) -> str:
         size = len(notes)
         tokens = [sum(n[name] for n in notes) / size for name in ("input_tokens", "output_tokens")]
         cells = [
-            f"{run['prompt']} `{run['prompt_sha']}`", "nyala" if run["thinking"] else "mati",
+            f"{run['prompt']} `{run['prompt_sha']}`", "on" if run["thinking"] else "off",
             *(f"{q[name]}/{q[name + '_of']}" for name in ("dose", "status", "found", "flags")), str(q["unwanted"]),
             str(sum(len(n["scores"]) for n in notes)),
             f"{sum(n['latency_ms'] for n in notes) / size / 1000:.1f}", f"{max(n['latency_ms'] for n in notes) / 1000:.1f}",

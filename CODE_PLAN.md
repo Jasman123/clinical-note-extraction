@@ -1,47 +1,47 @@
-# Rencana Kode
+# Code plan
 
-Dokumen ini menjelaskan kode yang akan ditulis, alasannya, dan hubungan antar-file. **Status: Langkah 1 (`schema.py`) selesai. Langkah 2-3 (`guards.py` dan tesnya) selesai untuk semua masalah critical. Flag dipisah ke `app/flags.py` dengan tes `tests/test_flags.py`, jadi totalnya menjadi 10 file kode.**
+This document explains the code, the reasons behind it, and how the files connect. **Status: all steps are written and tested.**
 
-- Jadwal dan keputusan isi: [PLANNING.md](PLANNING.md)
-- Aturan rinci tiap langkah: [PIPELINE.md](PIPELINE.md)
+- Schedule and content decisions: [PLANNING.md](PLANNING.md)
+- Detailed rules of each step: [PIPELINE.md](PIPELINE.md)
 
-Keputusan yang perlu kamu ambil ada di bagian 6 (`K1`-`K5`).
+The decisions are in section 6 (`K1`-`K5` and `E1`-`E3`).
 
-## 1. Ringkasan: 12 file kode
+## 1. Summary of the code files
 
-Rencana awalnya 8 file. `flags.py` dan tesnya dipisah dari `guards.py` supaya kalimat dua bahasa tidak bercampur dengan aturan pemeriksaan.
+The original plan had 8 files. `flags.py` and its tests were split from `guards.py`, so that sentences in two languages are not mixed with the checking rules.
 
-| Urutan | File | Tugas dalam satu kalimat | Perkiraan baris |
+| Order | File | Task in one sentence | Lines |
 |---|---|---|---|
-| 1 | `app/schema.py` | menentukan bentuk JSON yang sah | 30 |
-| 2 | `app/guards.py` | mencocokkan jawaban dengan catatan asli | 225 (selesai) |
-| 3 | `tests/test_guards.py` | membuktikan jawaban salah tertangkap | selesai |
-| 3a | `app/flags.py` | menambah flag yang belum disebut model | 78 (selesai) |
-| 3b | `tests/test_flags.py` | membuktikan ketidakpastian selalu muncul | selesai |
-| 4 | `app/pipeline.py` | menjalankan loop, retry, dan fallback | 82 (selesai) |
-| 5 | `tests/test_pipeline.py` | membuktikan retry dan fallback bekerja | selesai |
-| 6 | `app/llm.py` | memanggil model, atau membaca rekaman | 170 (ditulis, belum dites dengan model asli) |
-| 6a | `tests/test_llm.py` | membuktikan sambungan, error, dan replay dengan server tiruan | selesai |
-| 7 | `app/main.py` | menjalankan semua catatan dan mencetak JSON | 59 (selesai) |
-| 7a | `tests/test_main.py` | membuktikan output JSON dan pesan error | selesai |
-| 8 | `evaluate.py` | memberi skor, latency, token, dan biaya | 232 (selesai) |
-| 8a | `tests/test_evaluate.py` | membuktikan jawaban salah mendapat `FAIL` | selesai |
+| 1 | `app/schema.py` | defines the valid shape of the JSON | 44 |
+| 2 | `app/guards.py` | compares the answer with the original note | 225 |
+| 3 | `tests/test_guards.py` | proves that wrong answers are caught | |
+| 3a | `app/flags.py` | adds flags the model did not mention | 79 |
+| 3b | `tests/test_flags.py` | proves that uncertainty always appears | |
+| 4 | `app/pipeline.py` | runs the loop, retries, and fallback | 84 |
+| 5 | `tests/test_pipeline.py` | proves that retry and fallback work | |
+| 6 | `app/llm.py` | calls the model, or reads a recording | 159 |
+| 6a | `tests/test_llm.py` | proves the connection, errors, and replay with a fake server | |
+| 7 | `app/main.py` | runs all notes and prints JSON | 60 |
+| 7a | `tests/test_main.py` | proves the JSON output and the error messages | |
+| 8 | `evaluate.py` | reports score, latency, tokens, and cost | 232 |
+| 8a | `tests/test_evaluate.py` | proves that wrong answers get a `FAIL` | |
 
-Totalnya lebih panjang dari perkiraan awal 600 baris. `app/__init__.py` tetap kosong. `data/replay_thinking_*.json` dihasilkan oleh program, tidak ditulis tangan.
+The total is longer than the first estimate of 600 lines. `app/__init__.py` stays empty. `data/replay_thinking_*.json` is produced by the program, not written by hand.
 
-## 2. Bagaimana file terhubung
+## 2. How the files connect
 
-Panah berarti "memakai":
+An arrow means "uses":
 
 ```text
- main.py      evaluate.py ------> data/expected.json
+ main.py <---- evaluate.py ------> data/expected.json
     |              |
     +------+-------+
            v
       pipeline.py
        |       |
        v       v
-   guards.py  llm.py -----------> model AI  atau  data/replay_thinking_*.json
+   guards.py  llm.py -----------> AI model  or  data/replay_thinking_*.json
    flags.py
        |       |
        +---+---+
@@ -49,156 +49,147 @@ Panah berarti "memakai":
        schema.py
 ```
 
-`pipeline.py` juga memakai `schema.py` langsung, untuk langkah `validate`.
+`pipeline.py` also uses `schema.py` directly, for the `validate` step.
 
-Tiga aturan yang menjaga kode tetap sederhana:
+Three rules keep the code simple:
 
-1. **Arahnya hanya ke bawah.** `schema.py` tidak mengenal file lain, jadi tidak ada import yang berputar.
-2. **Hanya `llm.py` yang mengenal LangChain.** Kalau library atau provider diganti, file lain tidak berubah.
-3. **`guards.py` tidak mengenal AI.** Isinya fungsi biasa: masukan sama, hasil selalu sama. Karena itu bisa dites tanpa server.
+1. **Dependencies only point down.** `schema.py` knows no other file, so there are no circular imports.
+2. **Only `llm.py` knows LangChain.** If the library or provider changes, the other files stay the same.
+3. **`guards.py` knows nothing about AI.** It contains plain functions: the same input always gives the same result. That is why it can be tested without a server.
 
-## 3. Fungsi utama tiap file
+## 3. Main functions of each file
 
-Nama fungsi bisa berubah sedikit saat ditulis.
-
-| File | Fungsi atau class | Masuk | Keluar |
+| File | Function or class | In | Out |
 |---|---|---|---|
-| `schema.py` | `Medication`, `ExtractionResult` | | model Pydantic |
-| `guards.py` | `ground()` | jawaban, catatan | daftar `errors` |
-| | `clean()` | jawaban, catatan | jawaban bersih, `guard_log` |
-| `flags.py` | `add_flags()` | jawaban, catatan, `guard_log`, bahasa | jawaban dengan flag lengkap, daftar flag tambahan dari kode |
-| `llm.py` | `Settings` | `.env` | URL, key, nama model |
-| | `ask_model()` | catatan, jawaban sebelumnya, `errors` | jawaban mentah, latency, token |
-| `pipeline.py` | `validate()` | jawaban mentah | jawaban atau `errors` |
-| | `fallback()` | | hasil kosong dengan flag |
-| | `extract_note()` | catatan, fungsi `ask` | hasil akhir dan metadata |
+| `schema.py` | `Medication`, `ExtractionResult` | | Pydantic models |
+| `guards.py` | `ground()` | answer, note | list of `errors` |
+| | `clean()` | answer, note | clean answer, `guard_log` |
+| `flags.py` | `add_flags()` | answer, note, `guard_log`, language | answer with complete flags, list of flags added by code |
+| `llm.py` | `Settings` | `.env` | URL, key, model name |
+| | `make_ask()` | mode, language, thinking | the `ask` function: note, previous answer, `errors` -> raw answer, latency, tokens |
+| `pipeline.py` | `validate()` | raw answer | answer or `errors` |
+| | `fallback()` | | empty result with a flag |
+| | `extract_note()` | note, `ask` function | final result and metadata |
 
-`extract_note()` menerima fungsi pemanggil model sebagai parameter:
+`extract_note()` receives the function that calls the model as a parameter:
 
 ```python
 def extract_note(note, ask, language="en"):
     ...
 ```
 
-Saat dijalankan biasa, `ask` adalah model asli. Dalam tes, `ask` diganti fungsi tiruan yang mengembalikan jawaban yang sudah ditentukan. Jadi retry dan fallback bisa dites tanpa model.
+In a normal run, `ask` is the real model. In the tests, `ask` is replaced by a fake function that returns prepared answers. Retry and fallback can therefore be tested without a model.
 
-## 4. Contoh perjalanan satu catatan
+## 4. Example: the path of one note
 
-Catatan 05: `Metf... 1000? Pause vor KM-CT am 14.05.` Jawaban model di sini ilustrasi, bukan hasil tes.
+Note 05: `Metf... 1000? Pause vor KM-CT am 14.05.` The model answers here are illustrations, not test results.
 
-| No | File | Yang terjadi |
+| No. | File | What happens |
 |---|---|---|
-| 1 | `main.py` | membaca catatan, memanggil `extract_note()` |
-| 2 | `pipeline.py` | percobaan 1, memanggil `ask_model()` |
-| 3 | `llm.py` | mengirim prompt, menerima `Metformin`, `1000mg`, `active` |
-| 4 | `pipeline.py` | `validate()` meloloskan, karena bentuk JSON benar |
-| 5 | `guards.py` | `ground()` menolak: nama obat tidak ada di catatan |
-| 6 | `pipeline.py` | percobaan 2, mengirim pesan error itu ke model |
-| 7 | `llm.py` | menerima `Metf...`, `1000`, `active` |
-| 8 | `guards.py` | `ground()` tidak meminta retry lagi, karena `...` dan `?` sudah pasti berarti meragukan |
-| 9 | `guards.py` | `clean()` mengubah dosis jadi `null` dan status jadi `uncertain` |
-| 10 | `guards.py` | `add_flags()` menambah flag: tidak terbaca, dosis meragukan, tahun tidak ada |
-| 11 | `main.py` | mencetak JSON |
+| 1 | `main.py` | reads the note, calls `extract_note()` |
+| 2 | `pipeline.py` | try 1, calls `ask()` |
+| 3 | `llm.py` | sends the prompt, receives `Metformin`, `1000mg`, `active` |
+| 4 | `pipeline.py` | `validate()` accepts it, because the shape of the JSON is right |
+| 5 | `guards.py` | `ground()` rejects it: the medication name is not in the note |
+| 6 | `pipeline.py` | try 2, sends that error message to the model |
+| 7 | `llm.py` | receives `Metf...`, `1000`, `active` |
+| 8 | `guards.py` | `ground()` does not ask for another retry, because `...` and `?` clearly mean doubt |
+| 9 | `guards.py` | `clean()` changes the dose to `null` and the status to `uncertain` |
+| 10 | `flags.py` | `add_flags()` adds flags: illegible, doubtful dose, missing year |
+| 11 | `main.py` | prints the JSON |
 
-Model salah dua kali, tetapi hasil akhirnya tetap aman. Itu inti dari rancangan ini.
+The model is wrong twice, but the final result is still safe. That is the core of this design.
 
-## 5. Langkah penulisan
+## 5. Writing steps
 
-Urutannya dari yang tidak bergantung pada apa pun. Lima langkah pertama tidak membutuhkan server model, yang saat ini belum bisa dihubungi. Karena itu urutannya berbeda dari Tahap 2 dan 3 di PLANNING.
+The order starts with the parts that depend on nothing. The first five steps do not need a model server, which was not reachable when this plan was written. That is why the order differs from stages 2 and 3 in PLANNING.
 
-### Langkah 1: `app/schema.py` (selesai)
+### Step 1: `app/schema.py`
 
-- **Isi:** dua model Pydantic dengan 5 field dari soal. Field tambahan dan konversi tipe otomatis ditolak.
-- **Alasan:** semua file lain memakai bentuk ini. Skema yang sama juga dikirim ke model, jadi cukup ditulis sekali.
-- **Selesai kalau:** jawaban benar diterima, status `aktiv` ditolak.
+- **Content:** two Pydantic models with the 5 fields of the exercise. Extra fields and automatic type conversion are rejected.
+- **Reason:** every other file uses this shape. The same schema is also sent to the model, so it is written only once.
+- **Done when:** a correct answer is accepted and the status `aktiv` is rejected.
 
-### Langkah 2: `app/guards.py`
+### Step 2: `app/guards.py`
 
-- **Isi:** penyamaan ejaan, pemeriksaan nama obat, dosis, gejala, dan angka, lalu pembersihan dan penambahan flag.
-- **Alasan:** ini jawaban untuk syarat "never hallucinate". Prompt hanya meminta model jujur, sedangkan kode ini memeriksanya.
-- **Selesai kalau:** semua contoh di tabel uji PIPELINE bagian 5 memberi hasil yang sama.
-- **Perhatian:** ini file terpanjang dan paling mungkin ditanyakan saat interview.
+- **Content:** spelling normalization, checks of medication names, doses, symptoms, and numbers, then cleaning.
+- **Reason:** this is the answer to the "never hallucinate" requirement. The prompt only asks the model to be honest; this code checks it.
+- **Done when:** every example in the test table of PIPELINE section 5 gives the same result.
+- **Note:** this is the most important file for the safety of the result.
 
-### Langkah 3: `tests/test_guards.py`
+### Step 3: `tests/test_guards.py`
 
-- **Isi:** jawaban yang sengaja salah, misalnya `600mg`, `Metformin`, `Penicillin` sebagai obat, dan `Fieber` sebagai gejala.
-- **Alasan:** membuktikan pengaman benar-benar menangkap kesalahan, dan memberi tahu kalau perubahan berikutnya merusaknya.
-- **Selesai kalau:** semua tes lulus, dan gagal kalau pengamannya dimatikan.
+- **Content:** deliberately wrong answers, such as `600mg`, `Metformin`, `Penicillin` as a medication, and `Fieber` as a symptom.
+- **Reason:** proves that the guards really catch errors, and shows when a later change breaks them.
+- **Done when:** all tests pass, and fail when the guards are switched off.
 
-### Langkah 4: `app/pipeline.py`
+### Step 4: `app/pipeline.py`
 
-- **Isi:** loop `for` maksimal 3 percobaan, `validate()`, dan `fallback()`.
-- **Alasan:** seluruh alur terlihat dalam satu fungsi pendek. Aturan isi tetap di `guards.py`, supaya loop mudah dibaca.
-- **Selesai kalau:** berjalan dengan `ask` tiruan.
+- **Content:** a `for` loop with at most 3 tries, `validate()`, and `fallback()`.
+- **Reason:** the whole flow is visible in one short function. The content rules stay in `guards.py`, so the loop is easy to read.
+- **Done when:** it runs with a fake `ask`.
 
-### Langkah 5: `tests/test_pipeline.py`
+### Step 5: `tests/test_pipeline.py`
 
-- **Isi:** empat skenario:
-  1. langsung benar
-  2. salah sekali, lalu benar
-  3. selalu rusak, sehingga menjadi fallback
-  4. percobaan ke-2 valid tetapi ke-3 rusak, sehingga jawaban ke-2 yang dipakai
-- **Alasan:** soal meminta retry dan fallback. Dengan model asli, kegagalan ini sulit dimunculkan saat dibutuhkan.
-- **Selesai kalau:** keempatnya lulus.
+- **Content:** four scenarios:
+  1. correct at once
+  2. wrong once, then correct
+  3. always broken, so it becomes a fallback
+  4. try 2 is valid but try 3 is broken, so the answer of try 2 is used
+- **Reason:** the exercise asks for retry and fallback. With a real model, these failures are hard to trigger on demand.
+- **Done when:** all four pass.
 
-### Langkah 6: `app/llm.py`
+### Step 6: `app/llm.py`
 
-- **Isi:** pembacaan `.env`, prompt, `ChatOpenAI` dengan structured output, penghitungan latency dan token, serta mode rekam dan replay.
-- **Alasan:** semua urusan dengan dunia luar dikumpulkan di satu tempat. Replay membuat reviewer bisa menjalankan proyek tanpa GPU atau API key.
-- **Selesai kalau:** 1 catatan menghasilkan JSON valid dari model asli.
-- **Membutuhkan server model.**
+- **Content:** reading `.env`, the prompt, `ChatOpenAI` with structured output, measuring latency and tokens, and the record and replay modes.
+- **Reason:** everything that touches the outside world is in one place. Replay lets a reviewer run the project without a GPU or an API key.
+- **Done when:** 1 note produces valid JSON from the real model.
+- **Needs the model server.**
 
-### Langkah 7: `app/main.py`
+### Step 7: `app/main.py`
 
-- **Isi:** membaca 5 catatan, menjalankan pipeline, mencetak JSON. Kalau server mati, berhenti dengan pesan jelas.
-- **Alasan:** ini yang didemokan di video. Sengaja tipis, tanpa logika ekstraksi.
-- **Selesai kalau:** lima JSON tercetak.
+- **Content:** reads the 5 notes, runs the pipeline, prints JSON. If the server is down, it stops with a clear message.
+- **Reason:** this is what the video shows. It is thin on purpose, without extraction logic.
+- **Done when:** five JSON results are printed.
 
-### Langkah 8: `evaluate.py`
+### Step 8: `evaluate.py`
 
-- **Isi:** 9 cek dari PLANNING bagian 6, lalu tabel skor, latency, token, biaya, retry, dan fallback per catatan. Aturan pakai dilaporkan di kolom bonus terpisah.
-- **Alasan:** `guards.py` memperbaiki jawaban, sedangkan `evaluate.py` menilai hasilnya terhadap kunci. Hanya evaluasi yang bisa menemukan status obat yang salah.
-- **Aturan penting:** tidak memakai `ground()` untuk menilai. Kalau aturannya keliru, evaluasi yang memakai aturan sama tidak akan menemukannya.
-- **Selesai kalau:** laporan 5 catatan keluar, dan jawaban yang sengaja salah mendapat nilai gagal.
+- **Content:** the checks from PLANNING section 6, then a table with score, latency, tokens, cost, retries, and fallback per note. Dosing schedules are reported separately as a bonus.
+- **Reason:** `guards.py` corrects the answer, while `evaluate.py` judges the result against the key. Only the evaluation can find a wrong medication status.
+- **Important rule:** it does not use `ground()` to judge. If a rule is wrong, an evaluation that uses the same rule would not find it.
+- **Done when:** the report for the 5 notes is printed, and deliberately wrong answers fail.
 
-Setelah itu: README dengan setup 2 perintah, misalnya:
+After that: the README with a 2-command setup.
 
-```bash
-uv sync
-uv run python evaluate.py --replay
-```
+## 6. Decisions about the code
 
-## 6. Keputusan arah kode
+Tick to agree, or edit directly.
 
-Centang kalau setuju, atau ubah langsung.
+- [x] **K1. `ground()` only reports, `clean()` changes.** In the first design, `ground` also fixed some values. Separating them gives each function one task and records all changes in one place. The final result is the same.
+- [x] **K2. Add `tests/test_pipeline.py`.** The cost is about 50 more lines. Alternative: show retry and fallback only by hand.
+- [x] **K3. `ask` as a parameter.** Alternative: use `monkeypatch` in the tests, which is harder to explain.
+- [x] **K4. Start without the model.** Alternative: if the server is already running, write `llm.py` right after `schema.py`, to learn the quality of the 1.7B model earlier.
+- [x] **K5. Full scope.** If time is short, `guards.py` can start with medication names, doses, and denied symptoms. Rules for duplicate medications and numbers in follow-ups come later.
 
-- [x] **K1. `ground()` hanya melaporkan, `clean()` yang mengubah.** Di rancangan awal, `ground` juga memperbaiki sebagian nilai. Memisahkannya membuat tiap fungsi punya satu tugas dan semua perubahan tercatat di satu tempat. Hasil akhirnya sama. PIPELINE sudah disesuaikan.
-- [x] **K2. Tambah `tests/test_pipeline.py`.** Konsekuensinya sekitar 50 baris lagi. Alternatif: retry dan fallback hanya didemokan manual.
-- [x] **K3. `ask` sebagai parameter.** Alternatif: memakai `monkeypatch` di tes, yang lebih sulit dijelaskan.
-- [x] **K4. Urutan tanpa model dulu.** Alternatif: kalau server sudah hidup, `llm.py` ditulis setelah `schema.py`, supaya kualitas model 1.7B diketahui lebih awal.
-- [x] **K5. Cakupan penuh.** Kalau waktu mepet, `guards.py` bisa dimulai dari nama obat, dosis, dan gejala yang disangkal. Aturan obat dobel dan angka di tindak lanjut menyusul.
+### Decisions for `evaluate.py`
 
-### Keputusan `evaluate.py`
+Approved on 1 January 2027, as suggested.
 
-Disetujui 1 Januari 2027 sesuai saran.
+- [x] **E1. What is judged:** only the final result, or the raw model answer and the final result. Suggestion: both, to show what is right because of the model and what was fixed by the guards. `pipeline.py` has to keep the raw answer of the first try.
+- [x] **E2. How it is judged:** pass/fail, or three values. Suggestion: `PASS` (correct), `UNKNOWN` (safe but incomplete, including medications that were missed or removed), `FAIL` (wrong). The target is 0 `FAIL`.
+- [x] **E3. Reference price for tokens:** Claude Haiku 5.5 ($0.10 input, $0.50 output), GPT-5 mini ($0.25, $2.00), or Claude Sonnet 5.6 ($2.00, $10.00) per 1 million tokens, according to the OpenRouter list of 1 January 2027. Suggestion: Claude Haiku 5.5.
 
-- [x] **E1. Yang dinilai:** hasil akhir saja, atau jawaban mentah model dan hasil akhir. Saran: keduanya, supaya terlihat mana yang benar karena model dan mana yang diperbaiki guard. `pipeline.py` perlu ikut menyimpan jawaban mentah percobaan pertama.
-- [x] **E2. Cara memberi nilai:** lulus/gagal, atau tiga nilai. Saran: `PASS` (benar), `UNKNOWN` (aman tapi belum lengkap, termasuk obat yang terlewat atau dibuang), `FAIL` (salah). Target 0 `FAIL`.
-- [x] **E3. Harga acuan token:** Claude Haiku 5.5 ($0.10 input, $0.50 output), GPT-5 mini ($0.25, $2.00), atau Claude Sonnet 5.6 ($2.00, $10.00) per 1 juta token, menurut daftar OpenRouter 1 Januari 2027. Saran: Claude Haiku 5.5.
+## 7. If you want to change something
 
-## 7. Kalau ingin mengubah sesuatu
-
-Berguna juga untuk perubahan langsung saat interview.
-
-| Ingin mengubah | File |
+| Change | File |
 |---|---|
-| Menambah field, misalnya `frequency` | `schema.py`, prompt di `llm.py`, `expected.json`, rekam ulang replay |
-| Menambah pilihan status | `schema.py`, prompt di `llm.py`, rekam ulang replay |
-| Menambah satuan dosis, misalnya `Tropfen` | `guards.py` |
-| Menambah bentuk aturan pakai, misalnya `tgl.` | `guards.py` |
-| Menambah penanda flag, misalnya `fraglich` | `flags.py` |
-| Jumlah retry | `pipeline.py` |
-| Kalimat prompt | `llm.py`, rekam ulang replay |
-| Provider atau model | `.env`, rekam ulang replay |
-| Harga token | `evaluate.py` |
-| Cek evaluasi baru | `evaluate.py`, mungkin `expected.json` |
+| Add a field, such as `frequency` | `schema.py`, prompt in `llm.py`, `expected.json`, record the replay again |
+| Add a status option | `schema.py`, prompt in `llm.py`, record the replay again |
+| Add a dose unit, such as `Tropfen` | `guards.py` |
+| Add a form of schedule, such as `tgl.` | `guards.py` |
+| Add a flag marker, such as `fraglich` | `flags.py` |
+| Number of retries | `pipeline.py` |
+| Wording of the prompt | `llm.py`, record the replay again |
+| Provider or model | `.env`, record the replay again |
+| Token prices | `experiment.py` (`PRICES`), used by `evaluate.py` |
+| New evaluation check | `evaluate.py`, maybe `expected.json` |
