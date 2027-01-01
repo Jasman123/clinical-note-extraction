@@ -7,7 +7,7 @@ Dokumen ini menjelaskan kode yang akan ditulis, alasannya, dan hubungan antar-fi
 
 Keputusan yang perlu kamu ambil ada di bagian 6 (`K1`-`K5`).
 
-## 1. Ringkasan: 11 file kode
+## 1. Ringkasan: 12 file kode
 
 Rencana awalnya 8 file. `flags.py` dan tesnya dipisah dari `guards.py` supaya kalimat dua bahasa tidak bercampur dengan aturan pemeriksaan.
 
@@ -22,7 +22,8 @@ Rencana awalnya 8 file. `flags.py` dan tesnya dipisah dari `guards.py` supaya ka
 | 5 | `tests/test_pipeline.py` | membuktikan retry dan fallback bekerja | selesai |
 | 6 | `app/llm.py` | memanggil model, atau membaca rekaman | 170 (ditulis, belum dites dengan model asli) |
 | 6a | `tests/test_llm.py` | membuktikan sambungan, error, dan replay dengan server tiruan | selesai |
-| 7 | `app/main.py` | menjalankan semua catatan dan mencetak JSON | 25 |
+| 7 | `app/main.py` | menjalankan semua catatan dan mencetak JSON | 59 (selesai) |
+| 7a | `tests/test_main.py` | membuktikan output JSON dan pesan error | selesai |
 | 8 | `evaluate.py` | memberi skor, latency, token, dan biaya | 130 |
 
 Totalnya lebih panjang dari perkiraan awal 600 baris. `app/__init__.py` tetap kosong. `data/replay.json` dihasilkan oleh program, tidak ditulis tangan.

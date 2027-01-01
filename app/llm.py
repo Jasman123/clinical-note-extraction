@@ -126,6 +126,8 @@ def make_ask(
 ) -> Callable[[str, str | None, list[str]], ModelReply]:
     """Build the ask() function for extract_note(). Replay needs no server, key or .env."""
     if mode == "replay":
+        if not replay_file.exists():
+            raise ReplayMissing(f"{replay_file.name} does not exist yet. Record it with a model first.")
         recorded = json.loads(replay_file.read_text("utf-8"))
 
         def send(messages: Messages) -> ModelReply:
