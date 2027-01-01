@@ -24,17 +24,57 @@ Aturan utama: dosis, tanggal, dan diagnosis tidak boleh dikarang.
 
 Model hanya mengusulkan jawaban, lalu kode biasa memeriksanya terhadap catatan asli. Ini penting karena model 1.7B kecil dan bisa salah.
 
-1. Catatan dan prompt dikirim ke model lokal.
-2. Jawaban divalidasi terhadap skema.
-3. Isi jawaban dicek ke teks asli.
-4. Kalau gagal, coba ulang maksimal 2 kali dengan pesan kesalahannya.
-5. Kalau tetap gagal:
-   - skema valid tetapi ada nilai bermasalah: nilai itu dibuang dan diberi flag
-   - skema tidak valid: hasil kosong dengan flag "baca catatan asli"
+Alurnya satu loop `for` biasa. Ini ringkasannya; detail tiap langkah ada di [PIPELINE.md](PIPELINE.md), dan itu yang berlaku kalau ada perbedaan.
+
+```text
+catatan -> extract -> validate -> ground -> flag -> JSON
+              ^           |          |
+              +---retry---+----------+     (maksimal 2 kali, dengan pesan kesalahannya)
+
+skema tetap tidak valid setelah retry habis -> fallback -> flag -> JSON
+```
+
+| Langkah | Tugas |
+|---|---|
+| `extract` | kirim catatan dan prompt ke model, simpan jawaban mentah, latency, dan token |
+| `validate` | cek jawaban dengan Pydantic |
+| `ground` | cek nama obat dan dosis ke teks asli; kalau retry habis, nilai bermasalah dibuang dan diberi flag |
+| `flag` | tambah flag dari penanda umum: `V.a.`, `?`, `nicht gesichert`, `unleserlich`, `liegt noch nicht vor` |
+| `fallback` | hasil kosong dengan flag "baca catatan asli" |
+
+Aturan pemeriksaan:
+
+- Dosis harus punya satuan, muncul tepat setelah nama obatnya, dan tidak diikuti `?`. Angka yang sekadar ada di teks belum cukup (contoh: `1000` di catatan 05).
+- Aturan dibuat umum, tidak khusus per nomor catatan.
+
+### Stack
+
+| Alat | Dipakai untuk |
+|---|---|
+| Pydantic | skema ketat dan pembacaan `.env` |
+| `openai` | client ke server OpenAI-compatible: llama.cpp, vLLM, OpenRouter |
+| Python biasa | loop `for`, retry, dan fallback |
+
+Tidak memakai LangChain, LangGraph, atau FastAPI. Soal membolehkan "script or service", dan retry 2 kali cukup dengan loop.
+
+### Struktur kode
+
+| File | Isi |
+|---|---|
+| `app/schema.py` | model Pydantic |
+| `app/llm.py` | konfigurasi, prompt, client `openai`, dan mode replay |
+| `app/guards.py` | pemeriksaan ke teks asli dan flag otomatis (fungsi biasa, tanpa AI) |
+| `app/pipeline.py` | loop `for`, retry, dan fallback |
+| `app/main.py` | script: jalankan semua catatan, cetak JSON |
+| `evaluate.py` | skor, latency, token, dan biaya |
+| `tests/test_guards.py` | jawaban yang sengaja dibuat salah harus tertangkap |
+| `data/expected.json` | kunci jawaban |
+| `data/replay.json` | jawaban asli model |
 
 ## 3. Model lokal
 
-- llama.cpp (`llama-server`) di `http://127.0.0.1:8085`
+- llama.cpp (`llama-server`); alamat, key, dan nama model dibaca dari `.env`
+- [ ] Server bisa dihubungi dari komputer ini (bereskan sebelum waktu 90 menit dimulai)
 - Qwen3-1.7B Q4_K_M, jalan di RTX 3050 6 GB
 - Sudah dites: chat, bahasa Jerman (ada salah tata bahasa), dan output JSON dengan skema
 - Belum dites: catatan klinis
@@ -45,9 +85,9 @@ Target 85 menit. Berhenti di akhir tiap tahap untuk review.
 
 - [ ] **Tahap 1: Kunci jawaban (10 menit).** Tulis hasil yang benar untuk 5 catatan, tanpa AI.
   - Selesai kalau: isinya sudah disetujui.
-- [ ] **Tahap 2: Skema dan model (20 menit).** Pydantic, prompt, koneksi ke llama.cpp.
+- [ ] **Tahap 2: Skema dan model (20 menit).** Pydantic, prompt, client `openai`, dan satu panggilan tanpa retry.
   - Selesai kalau: 1 catatan menghasilkan JSON valid.
-- [ ] **Tahap 3: Pengaman (20 menit).** Cek dosis dan nama obat, retry, fallback.
+- [ ] **Tahap 3: Pengaman (20 menit).** Fungsi `ground`, `flag`, dan `fallback`, ditambah loop retry.
   - Selesai kalau: jawaban yang sengaja dibuat salah tertangkap.
 - [ ] **Tahap 4: Evaluasi (20 menit).** Skor, latency, token, dan estimasi biaya per catatan.
   - Selesai kalau: laporan untuk 5 catatan keluar.
@@ -74,17 +114,25 @@ Target 85 menit. Berhenti di akhir tiap tahap untuk review.
 5. "kein Fieber" tidak menjadi gejala
 6. Catatan 03, 04, dan 05 punya flag yang tepat
 7. Penisilin tidak masuk daftar obat
+8. Isi penting ditemukan (contoh: Ramipril di catatan 02), supaya hasil kosong tidak lulus
+9. Jumlah retry dan fallback dicatat per catatan
 
 ## 7. Keputusan
 
 Centang kalau setuju, atau ubah langsung.
 
+- [x] **Stack:** Pydantic, client `openai`, dan loop `for` dengan retry maksimal 2 kali. Tanpa LangChain, LangGraph, dan FastAPI.
 - [ ] **Model:** mulai dari 1.7B. Pindah ke Qwen3-4B (unduhan 2,4 GB) hanya kalau skor evaluasi buruk, lalu bandingkan keduanya di Decision Log.
 - [ ] **Reviewer tanpa GPU:** simpan jawaban asli model di repo sebagai mode *replay*, supaya bisa dijalankan tanpa llama.cpp.
 - [ ] **Biaya:** biaya API $0. Jumlah token tetap dicatat, ditambah estimasi dengan harga acuan yang bisa diubah.
 - [ ] **HCT di catatan 02:** `uncertain`, karena baru dibahas.
 - [ ] **Diagnosis (Hypertonie, Zystitis):** skema tidak punya field-nya, jadi tidak dipaksa masuk gejala. Alasannya ditulis di Decision Log.
 - [ ] **Bahasa:** isi hasil tetap Jerman seperti catatan asli, flag dalam bahasa Inggris.
+- [ ] **Knöchelödem di catatan 02:** masuk `allergies_or_warnings`, karena alasan Amlodipin dihentikan, bukan gejala saat ini.
+- [ ] **Sturz di catatan 03:** kejadian, bukan gejala. Masuk flag bersama surat RS yang belum ada.
+- [ ] **Exanthem 2018 di catatan 04:** bagian dari peringatan alergi. `symptoms` kosong.
+- [ ] **Nama obat di catatan 05:** tetap `Metf...`. "Mungkin Metformin" hanya di flag.
+- [ ] **Pause vor KM-CT di catatan 05:** masuk `follow_up_actions`, ditambah flag verifikasi.
 
 ## 8. Catatan saya
 

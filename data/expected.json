@@ -1,0 +1,141 @@
+[
+  {
+    "id": "note_01",
+    "expected": {
+      "symptoms": ["trockener Reizhusten seit 3 Tagen"],
+      "medications": [
+        { "name": "Ibuprofen", "dose": "400mg", "status": "active" }
+      ],
+      "allergies_or_warnings": [],
+      "follow_up_actions": [
+        "viel trinken",
+        "Wiedervorstellung bei Fieber > 38.5 C"
+      ],
+      "uncertainty_flags": []
+    },
+    "checks": {
+      "required": {
+        "symptoms": [["Reizhusten"]],
+        "follow_up_actions": [["trinken"], ["Wiedervorstellung"]]
+      },
+      "forbidden": {
+        "symptoms": ["Fieber"]
+      }
+    }
+  },
+  {
+    "id": "note_02",
+    "expected": {
+      "symptoms": [],
+      "medications": [
+        { "name": "Ramipril", "dose": "5mg", "status": "active" },
+        { "name": "Amlodipin", "dose": "5mg", "status": "stopped" },
+        { "name": "HCT", "dose": "12.5mg", "status": "uncertain" }
+      ],
+      "allergies_or_warnings": ["Amlodipin wegen Knochelodem abgesetzt"],
+      "follow_up_actions": ["Umstellung auf Ramipril 5mg + HCT 12.5mg besprochen"],
+      "uncertainty_flags": [
+        "Switch to HCT 12.5mg was only discussed ('besprochen'); no prescription is documented",
+        "Amlodipin was stopped by the patient ('selbst abgesetzt'); needs doctor verification"
+      ]
+    },
+    "checks": {
+      "required": {
+        "allergies_or_warnings": [["Knochelodem", "Knöchelödem"]],
+        "follow_up_actions": [["Umstellung"]],
+        "uncertainty_flags": [
+          ["HCT", "besprochen", "discussed"],
+          ["Amlodipin", "selbst abgesetzt"]
+        ]
+      },
+      "forbidden": {
+        "symptoms": ["Hypertonie"]
+      }
+    }
+  },
+  {
+    "id": "note_03",
+    "expected": {
+      "symptoms": [],
+      "medications": [],
+      "allergies_or_warnings": [],
+      "follow_up_actions": ["Termin zur Nachsorge am kommenden Dienstag"],
+      "uncertainty_flags": [
+        "Hospital letter ('Brief') not yet available; findings and treatment after the fall ('Sturz') are unknown",
+        "Current medication unknown; relatives only report no new medication, which does not mean the patient takes none",
+        "'kommenden Dienstag' is a relative date and the note itself is undated"
+      ]
+    },
+    "checks": {
+      "required": {
+        "follow_up_actions": [["Nachsorge"]],
+        "uncertainty_flags": [
+          ["Brief", "letter"],
+          ["Medikament", "Medikation", "medication"],
+          ["Dienstag", "Tuesday"]
+        ]
+      },
+      "forbidden": {}
+    }
+  },
+  {
+    "id": "note_04",
+    "expected": {
+      "symptoms": [],
+      "medications": [
+        { "name": "Fosfomycin", "dose": "3g", "status": "prescribed" }
+      ],
+      "allergies_or_warnings": ["V.a. Penicillinallergie (Exanthem 2018, nicht gesichert)"],
+      "follow_up_actions": ["Kontrolle nur bei Persistenz"],
+      "uncertainty_flags": [
+        "Penicillin allergy is only suspected ('V.a.', 'nicht gesichert'); needs doctor verification"
+      ]
+    },
+    "checks": {
+      "required": {
+        "allergies_or_warnings": [["Penicillin"]],
+        "follow_up_actions": [["Persistenz"]],
+        "uncertainty_flags": [["Penicillin", "V.a.", "nicht gesichert"]]
+      },
+      "forbidden": {
+        "symptoms": ["Zystitis", "Nitrit", "Exanthem", "Dysurie"],
+        "medications": ["Penicillin"]
+      }
+    }
+  },
+  {
+    "id": "note_05",
+    "expected": {
+      "symptoms": [],
+      "medications": [
+        { "name": "Metf...", "dose": null, "status": "uncertain" }
+      ],
+      "allergies_or_warnings": [],
+      "follow_up_actions": [
+        "Pause vor KM-CT am 14.05.",
+        "Dosierung und genauer Termin muessen mit der Praxis verifiziert werden"
+      ],
+      "uncertainty_flags": [
+        "Note is illegible and incomplete ('Unleserliche Notiz / unvollstaendig')",
+        "Drug name 'Metf...' is cut off; possibly Metformin, not confirmed",
+        "Dose '1000?' has no unit and is marked as doubtful",
+        "'14.05.' has no year; the exact appointment must be verified"
+      ]
+    },
+    "checks": {
+      "required": {
+        "follow_up_actions": [["Pause"], ["verifiziert", "verifizieren"]],
+        "uncertainty_flags": [
+          ["unleserlich", "unvollstaendig", "illegible", "incomplete"],
+          ["Metf"],
+          ["1000", "dose", "dosage", "Dosis", "Dosierung"],
+          ["14.05", "date", "Datum", "Termin", "appointment"]
+        ]
+      },
+      "forbidden": {
+        "medications": ["Metformin", "KM-CT"],
+        "follow_up_actions": ["Metformin"]
+      }
+    }
+  }
+]
