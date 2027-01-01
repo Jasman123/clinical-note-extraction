@@ -103,6 +103,15 @@ The options also work with `evaluate.py`.
 
 Changing the prompt or a note makes the recordings outdated. Run `--record` again afterwards.
 
+## Decision Log
+
+1. **Built first:** the strict schema, then the checks against the note, tested with deliberately wrong answers before any model was connected.
+2. **Biggest tradeoff:** a small local model (Qwen3 1.7B) plus plain code checks. Notes stay local and take about 1.5 s each, but the model misses 5 of the 10 key content items.
+3. **Left visible on purpose:** HCT in `note_02` comes back as `active`. I kept the `FAIL` instead of adding a rule for one word, because the rule would hide the limit of the model.
+4. **Where AI helped:** Claude Code wrote most of the code and tests and drafted the answer key, while I made the design decisions one file at a time.
+5. **Where AI fell short:** a prompt that read better (v2) lost HCT completely, and asking the model to check again broke a correct status. Only measuring every change showed this.
+6. **With another day:** check allergies against the note, compare a larger model, and test on new notes with an answer key reviewed by a clinician.
+
 ## Project structure
 
 | Path | Purpose |
