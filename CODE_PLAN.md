@@ -18,8 +18,8 @@ Rencana awalnya 8 file. `flags.py` dan tesnya dipisah dari `guards.py` supaya ka
 | 3 | `tests/test_guards.py` | membuktikan jawaban salah tertangkap | selesai |
 | 3a | `app/flags.py` | menambah flag yang belum disebut model | 78 (selesai) |
 | 3b | `tests/test_flags.py` | membuktikan ketidakpastian selalu muncul | selesai |
-| 4 | `app/pipeline.py` | menjalankan loop, retry, dan fallback | 80 |
-| 5 | `tests/test_pipeline.py` | membuktikan retry dan fallback bekerja | 50 |
+| 4 | `app/pipeline.py` | menjalankan loop, retry, dan fallback | 82 (selesai) |
+| 5 | `tests/test_pipeline.py` | membuktikan retry dan fallback bekerja | selesai |
 | 6 | `app/llm.py` | memanggil model, atau membaca rekaman | 100 |
 | 7 | `app/main.py` | menjalankan semua catatan dan mencetak JSON | 25 |
 | 8 | `evaluate.py` | memberi skor, latency, token, dan biaya | 130 |
@@ -73,7 +73,7 @@ Nama fungsi bisa berubah sedikit saat ditulis.
 `extract_note()` menerima fungsi pemanggil model sebagai parameter:
 
 ```python
-def extract_note(text, ask=ask_model):
+def extract_note(note, ask, language="en"):
     ...
 ```
 

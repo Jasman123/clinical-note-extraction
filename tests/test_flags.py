@@ -42,6 +42,12 @@ def test_model_flags_are_kept_and_not_repeated():
     assert any("nicht gesichert" in flag for flag in added)
 
 
+def test_model_flag_in_its_own_words_is_not_repeated():
+    own = "Switch to HCT 12.5mg was only discussed ('besprochen')"
+    _, added = run("note_02", uncertainty_flags=[own])
+    assert not any("besprochen" in flag for flag in added)
+
+
 @pytest.mark.parametrize(
     ("note_id", "changes", "invented"),
     [

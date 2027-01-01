@@ -6,33 +6,28 @@ Cara pakai: baca per langkah, lalu centang keputusan `D1`-`D15` di bagian 8 atau
 
 ## 1. Alur lengkap
 
-Satu fungsi di `app/pipeline.py`, dijalankan untuk tiap catatan. Ini gambaran alurnya, bukan kode final:
+Satu fungsi di `app/pipeline.py`, dijalankan untuk tiap catatan. Ini ringkasan kodenya:
 
 ```python
-MAX_RETRIES = 2
+MAX_CALLS = 3
 
-raw, errors, candidate = None, [], None
+for _ in range(MAX_CALLS):
+    reply = ask(note, previous, errors)        # satu-satunya yang memakai AI
+    answer, errors = validate(reply.content)   # bentuk JSON benar?
+    if answer:
+        errors = ground(answer, note)          # isi cocok dengan catatan? hanya melapor
+    # skor = jumlah masalah; jawaban dengan skor terendah disimpan sebagai best
+    if not errors or reply.content == previous:
+        break                                  # selesai, atau model hanya mengulang
+    previous = reply.content
 
-for attempt in range(1 + MAX_RETRIES):
-    raw = extract(text, raw, errors)           # satu-satunya yang memakai AI
-    answer, errors = validate(raw)             # bentuk JSON benar?
-    if errors:
-        continue
-    candidate = answer
-    errors = ground(answer, text)              # isi cocok dengan catatan? hanya melapor
-    if not errors:
-        break
-
-if candidate is None:
-    result = fallback()                        # tidak pernah ada jawaban yang valid
-else:
-    result = clean(candidate, text)            # satu-satunya yang mengubah nilai
-
-return flag(result, text)
+result, log = clean(best, note) if best else fallback()
+result, flags_added = add_flags(result, note, log, language)
 ```
 
 - **Jatah:** 3 panggilan model per catatan (1 awal + 2 retry), dipakai bersama oleh `validate` dan `ground`.
-- **Kandidat:** jawaban terakhir yang lolos `validate`. Kalau percobaan ke-2 berbentuk benar tetapi percobaan ke-3 rusak, jawaban ke-2 tetap dipakai dan tidak terbuang menjadi hasil kosong.
+- **Jawaban terbaik:** setiap jawaban yang lolos `validate` diberi skor, yaitu jumlah masalahnya. Skor terendah dipakai; kalau sama, yang lebih awal. Jawaban bagus tidak hilang karena percobaan berikutnya lebih buruk atau rusak.
+- **Berhenti lebih awal:** kalau model mengulang jawaban yang persis sama.
 
 ## 2. Data yang dihasilkan
 
@@ -43,7 +38,7 @@ Fungsi pipeline mengembalikan dua hal:
 
 | Isi | Keterangan |
 |---|---|
-| `attempts` | 1 sampai 3 |
+| `scores` | jumlah masalah tiap percobaan; `None` berarti bentuk JSON salah |
 | `latency_ms`, `tokens` | jumlah dari semua percobaan |
 | `guard_log` | nilai yang diubah atau dibuang, beserta alasannya |
 | `flags_added` | flag yang ditambahkan kode, terpisah dari flag model |
@@ -253,8 +248,8 @@ Evaluasi menghitung fallback sebagai kegagalan, bukan keberhasilan.
 
 Centang kalau setuju, atau ubah langsung.
 
-- [ ] **D1. Jatah:** 3 panggilan per catatan, dipakai bersama `validate` dan `ground`.
-- [ ] **D2. Kandidat terakhir:** jawaban valid sebelumnya dipakai kalau percobaan terakhir rusak.
+- [x] **D1. Jatah:** maksimal 3 panggilan per catatan, dipakai bersama `validate` dan `ground`.
+- [x] **D2. Jawaban terbaik:** dipilih dengan skor, yaitu jumlah masalah paling sedikit. Kelemahan: model yang menghapus obat yang salah mendapat skor 0, jadi kelengkapan harus dicek oleh evaluasi.
 - [ ] **D3. Server mati:** script berhenti dengan error jelas, bukan `fallback`.
 - [x] **D4. Isi `dose`:** kekuatan wajib (`5mg`), aturan pakai boleh ikut (`5mg 1-0-0`) dan hanya dinilai sebagai bonus. Aturan pakai yang dikarang dipotong. Konsekuensinya, format `dose` tidak selalu seragam.
 - [x] **D5. Dosis atau nama yang meragukan:** langsung `null` dan `uncertain`, tanpa retry.
@@ -267,6 +262,7 @@ Centang kalau setuju, atau ubah langsung.
 - [x] **D12. Bahasa:** isi hasil Jerman seperti catatan. Flag dari kode tersedia dalam Inggris (default, untuk programmer) dan Jerman (untuk dokter).
 - [x] **D13. Format dosis:** diperiksa di `guards.py`, bukan dengan pola di skema. Skema hanya melihat bentuk, jadi `HCT 5mg` atau `1000mg` karangan akan lolos. Pola di skema juga bisa membuat seluruh jawaban ditolak karena satu dosis.
 - [x] **D14. String kosong:** skema menerimanya, `guards.py` merapikan dan mencatatnya. Retry hanya kalau informasinya memang ada di catatan atau nama obatnya kosong. Hasil akhir tidak pernah berisi string kosong.
+- [x] **D16. Jawaban berulang:** kalau model mengulang jawaban yang persis sama, loop berhenti.
 - [x] **D15. Arti field dan status:** ditulis di prompt (`llm.py`) saja, karena tidak semua server meneruskan deskripsi skema ke model.
 
 ## 9. Prioritas masalah untuk `guards.py`

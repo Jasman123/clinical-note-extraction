@@ -8,7 +8,7 @@ tell what the model found by itself.
 import re
 from typing import Literal
 
-from app.guards import Change, normalize
+from app.guards import Change, words
 from app.schema import ExtractionResult
 
 Language = Literal["en", "de"]  # English for developers, German for doctors
@@ -29,6 +29,7 @@ MARKERS = [
 
 # What clean() changed. The removed value is never repeated here; it is only in the log.
 CHANGES = {
+    "extraction_failed": ("Automatic extraction failed: read the original note", "Automatische Extraktion fehlgeschlagen: bitte Originalnotiz lesen"),
     "name_not_in_note": ("A medication was removed: its name is not in the note", "Ein Medikament wurde entfernt: Der Name steht nicht in der Notiz"),
     "doubtful_in_note": ("{name}: unclear in the note, dose and status unknown", "{name}: in der Notiz unklar, Dosis und Status unbekannt"),
     "dose_not_in_note": ("{name}: dose removed, not supported by the note", "{name}: Dosis entfernt, nicht durch die Notiz belegt"),
@@ -55,7 +56,10 @@ def add_flags(
     added = [CHANGES[change.rule][pick].format(name=change.name) for change in log if change.rule in CHANGES]
 
     def mentioned(text: str) -> bool:
-        return any(normalize(text) in normalize(flag) for flag in result.uncertainty_flags + added)
+        """True if one flag already contains all words of the text, in any order."""
+        wanted = set(words(text))
+        flags = result.uncertainty_flags + added
+        return any(wanted <= set(words(flag)) if wanted else text in flag for flag in flags)
 
     for pattern, *meaning in MARKERS:
         quotes = dict.fromkeys(match.strip() for match in re.findall(pattern, note, re.I))
