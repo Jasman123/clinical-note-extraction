@@ -1,28 +1,30 @@
 # Rencana Kode
 
-Dokumen ini menjelaskan kode yang akan ditulis, alasannya, dan hubungan antar-file. **Status: Langkah 1 (`schema.py`) selesai.**
+Dokumen ini menjelaskan kode yang akan ditulis, alasannya, dan hubungan antar-file. **Status: Langkah 1 (`schema.py`) selesai. Langkah 2-3 (`guards.py` dan tesnya) selesai untuk semua masalah critical. Flag dipisah ke `app/flags.py` dengan tes `tests/test_flags.py`, jadi totalnya menjadi 10 file kode.**
 
 - Jadwal dan keputusan isi: [PLANNING.md](PLANNING.md)
 - Aturan rinci tiap langkah: [PIPELINE.md](PIPELINE.md)
 
 Keputusan yang perlu kamu ambil ada di bagian 6 (`K1`-`K5`).
 
-## 1. Ringkasan: 8 file kode
+## 1. Ringkasan: 10 file kode
 
-Tujuh file sudah ada sebagai kerangka. Satu file (`tests/test_pipeline.py`) adalah usulan baru.
+Rencana awalnya 8 file. `flags.py` dan tesnya dipisah dari `guards.py` supaya kalimat dua bahasa tidak bercampur dengan aturan pemeriksaan.
 
 | Urutan | File | Tugas dalam satu kalimat | Perkiraan baris |
 |---|---|---|---|
 | 1 | `app/schema.py` | menentukan bentuk JSON yang sah | 30 |
-| 2 | `app/guards.py` | mencocokkan jawaban dengan catatan asli | 130 |
-| 3 | `tests/test_guards.py` | membuktikan jawaban salah tertangkap | 80 |
+| 2 | `app/guards.py` | mencocokkan jawaban dengan catatan asli | 225 (selesai) |
+| 3 | `tests/test_guards.py` | membuktikan jawaban salah tertangkap | selesai |
+| 3a | `app/flags.py` | menambah flag yang belum disebut model | 78 (selesai) |
+| 3b | `tests/test_flags.py` | membuktikan ketidakpastian selalu muncul | selesai |
 | 4 | `app/pipeline.py` | menjalankan loop, retry, dan fallback | 80 |
 | 5 | `tests/test_pipeline.py` | membuktikan retry dan fallback bekerja | 50 |
 | 6 | `app/llm.py` | memanggil model, atau membaca rekaman | 100 |
 | 7 | `app/main.py` | menjalankan semua catatan dan mencetak JSON | 25 |
 | 8 | `evaluate.py` | memberi skor, latency, token, dan biaya | 130 |
 
-Totalnya sekitar 600 baris, dan seperlimanya tes. `app/__init__.py` tetap kosong. `data/replay.json` dihasilkan oleh program, tidak ditulis tangan.
+Totalnya lebih panjang dari perkiraan awal 600 baris. `app/__init__.py` tetap kosong. `data/replay.json` dihasilkan oleh program, tidak ditulis tangan.
 
 ## 2. Bagaimana file terhubung
 
@@ -37,6 +39,7 @@ Panah berarti "memakai":
        |       |
        v       v
    guards.py  llm.py -----------> model AI  atau  data/replay.json
+   flags.py
        |       |
        +---+---+
            v
@@ -60,7 +63,7 @@ Nama fungsi bisa berubah sedikit saat ditulis.
 | `schema.py` | `Medication`, `ExtractionResult` | | model Pydantic |
 | `guards.py` | `ground()` | jawaban, catatan | daftar `errors` |
 | | `clean()` | jawaban, catatan | jawaban bersih, `guard_log` |
-| | `add_flags()` | jawaban, catatan | jawaban dengan flag lengkap |
+| `flags.py` | `add_flags()` | jawaban, catatan, `guard_log`, bahasa | jawaban dengan flag lengkap, daftar flag tambahan dari kode |
 | `llm.py` | `Settings` | `.env` | URL, key, nama model |
 | | `ask_model()` | catatan, jawaban sebelumnya, `errors` | jawaban mentah, latency, token |
 | `pipeline.py` | `validate()` | jawaban mentah | jawaban atau `errors` |
@@ -182,7 +185,7 @@ Berguna juga untuk perubahan langsung saat interview.
 | Menambah pilihan status | `schema.py`, prompt di `llm.py`, rekam ulang replay |
 | Menambah satuan dosis, misalnya `Tropfen` | `guards.py` |
 | Menambah bentuk aturan pakai, misalnya `tgl.` | `guards.py` |
-| Menambah penanda flag, misalnya `fraglich` | `guards.py` |
+| Menambah penanda flag, misalnya `fraglich` | `flags.py` |
 | Jumlah retry | `pipeline.py` |
 | Kalimat prompt | `llm.py`, rekam ulang replay |
 | Provider atau model | `.env`, rekam ulang replay |

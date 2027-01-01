@@ -46,6 +46,7 @@ Fungsi pipeline mengembalikan dua hal:
 | `attempts` | 1 sampai 3 |
 | `latency_ms`, `tokens` | jumlah dari semua percobaan |
 | `guard_log` | nilai yang diubah atau dibuang, beserta alasannya |
+| `flags_added` | flag yang ditambahkan kode, terpisah dari flag model |
 | `used_fallback` | ya atau tidak |
 
 ## 3. Langkah 1: `extract`
@@ -161,7 +162,7 @@ String kosong dan format dosis tidak ditolak di sini, tetapi diurus `guards.py` 
 | Obat sama dengan status berbeda | digabung, status `uncertain`, + flag |
 | Kata pada gejala tidak ada di catatan | gejala dibuang + flag |
 | Gejala disangkal ("kein ...") | gejala dibuang + flag |
-| Angka atau tanggal pada tindak lanjut tidak ada di catatan | item dibuang + flag |
+| Kata, angka, atau tanggal pada tindak lanjut tidak ada di catatan | item dibuang + flag |
 | Kata pada alergi atau peringatan tidak ada di catatan | **tetap ditampilkan** + flag |
 
 **Isi `dose`: kekuatan wajib, aturan pakai bonus**
@@ -195,7 +196,8 @@ Flag tidak mengulang nilai yang dibuang, supaya dosis atau tanggal karangan tida
 
 - **"Fieber" muncul dua kali di catatan 01:** "kein Fieber" dan "bei Fieber > 38.5 C". Karena itu, gejala ditolak kalau *salah satu* kemunculannya disangkal. Risikonya: "gestern kein Fieber, heute Fieber" ikut ditolak, tetapi tetap diberi flag.
 - **Kata yang ada di catatan belum tentu benar perannya.** `Nitrit` atau `KM-CT` sebagai obat, dan `Hypertonie` sebagai gejala, tetap lolos. Ini dijaga oleh prompt dan diukur oleh evaluasi.
-- **Status yang salah tidak diperbaiki,** misalnya Amlodipin `active`. Ini juga diukur oleh evaluasi.
+- **Status hanya diperiksa untuk obat yang dihentikan (C4).** Kalimat `Abgesetzt: Amlodipin 5mg` belum terdeteksi, karena kode hanya membaca teks setelah nama obat. Kesalahan status lain diukur oleh evaluasi.
+- **Format dosis lain berakhir `null`,** misalnya `(400mg)`, `Tabl. 400mg`, `5/12.5mg`, atau `20 Tropfen`. Ini aman, tetapi dosis yang benar ikut hilang.
 
 **Yang bisa kamu kontrol:** daftar satuan, daftar bentuk aturan pakai, aturan tabel A dan B, dan pengecualian alergi.
 
@@ -255,14 +257,48 @@ Centang kalau setuju, atau ubah langsung.
 - [ ] **D2. Kandidat terakhir:** jawaban valid sebelumnya dipakai kalau percobaan terakhir rusak.
 - [ ] **D3. Server mati:** script berhenti dengan error jelas, bukan `fallback`.
 - [x] **D4. Isi `dose`:** kekuatan wajib (`5mg`), aturan pakai boleh ikut (`5mg 1-0-0`) dan hanya dinilai sebagai bonus. Aturan pakai yang dikarang dipotong. Konsekuensinya, format `dose` tidak selalu seragam.
-- [ ] **D5. Dosis atau nama yang meragukan:** langsung `null` dan `uncertain`, tanpa retry.
+- [x] **D5. Dosis atau nama yang meragukan:** langsung `null` dan `uncertain`, tanpa retry.
 - [ ] **D6. Obat dobel dengan status berbeda:** retry, lalu digabung menjadi `uncertain`.
-- [ ] **D7. Gejala yang disangkal:** ditolak kalau salah satu kemunculannya disangkal.
+- [x] **D7. Gejala yang disangkal:** ditolak kalau salah satu kemunculannya disangkal.
 - [ ] **D8. Alergi yang tidak cocok:** tetap ditampilkan dengan flag. Risikonya, alergi karangan model bisa ikut tampil.
-- [ ] **D9. Status yang salah:** tidak dikoreksi kode, hanya diukur evaluasi.
-- [ ] **D10. Nilai yang dibuang:** hanya dicatat di `guard_log`, tidak ditulis di flag.
-- [ ] **D11. Penanda flag:** pakai 10 penanda di bagian 6.
-- [ ] **D12. Bahasa:** isi hasil Jerman, flag Inggris (sama dengan PLANNING bagian 7).
+- [x] **D9. Status yang salah:** kalau catatan menulis `abgesetzt` di bagian kalimat obat itu tetapi status bukan `stopped`, retry, lalu `uncertain` (C4). Kesalahan status lain tidak dikoreksi kode, hanya diukur evaluasi.
+- [x] **D10. Nilai yang dibuang:** hanya dicatat di `guard_log`, tidak ditulis di flag.
+- [x] **D11. Penanda flag:** pakai 10 penanda di bagian 6, sebagai jaring pengaman. Flag dari model tetap dipertahankan, dan flag tambahan dari kode dicatat terpisah supaya kemampuan asli model tetap terlihat.
+- [x] **D12. Bahasa:** isi hasil Jerman seperti catatan. Flag dari kode tersedia dalam Inggris (default, untuk programmer) dan Jerman (untuk dokter).
 - [x] **D13. Format dosis:** diperiksa di `guards.py`, bukan dengan pola di skema. Skema hanya melihat bentuk, jadi `HCT 5mg` atau `1000mg` karangan akan lolos. Pola di skema juga bisa membuat seluruh jawaban ditolak karena satu dosis.
 - [x] **D14. String kosong:** skema menerimanya, `guards.py` merapikan dan mencatatnya. Retry hanya kalau informasinya memang ada di catatan atau nama obatnya kosong. Hasil akhir tidak pernah berisi string kosong.
 - [x] **D15. Arti field dan status:** ditulis di prompt (`llm.py`) saja, karena tidak semua server meneruskan deskripsi skema ke model.
+
+## 9. Prioritas masalah untuk `guards.py`
+
+**C1-C7 sudah ditulis dan dites.** C1-C6 ada di `app/guards.py`, C7 di `app/flags.py`.
+
+Prinsip: **lebih baik bilang tidak tahu daripada mengarang.** Nilai yang tidak terbukti ada di catatan tidak ditampilkan sebagai fakta.
+
+- **Critical:** informasi salah tampil seolah pasti. Dikerjakan lebih dulu.
+- **Medium:** informasi kurang lengkap atau bertentangan (D6, D8, dosis yang terlewat, diagnosis di gejala).
+- **Light:** kerapian (aturan pakai, string kosong, obat dobel yang persis sama).
+
+| | Masalah critical | Tindakan kalau model tetap salah setelah retry | Status |
+|---|---|---|---|
+| C1 | nama obat dikarang | obat dibuang + flag | diputuskan |
+| C2 | dosis dikarang atau tertukar | dosis `null` + flag | diputuskan |
+| C3 | tulisan ragu dianggap pasti | `null` + `uncertain`, langsung tanpa retry (D5) | diputuskan |
+| C4 | obat yang dihentikan tampil masih diminum | status `uncertain` + flag (D9) | diputuskan |
+| C5 | gejala disangkal atau dikarang | gejala dibuang + flag (D7) | diputuskan |
+| C6 | tanggal, angka, atau tindakan dikarang di tindak lanjut | item dibuang + flag | diputuskan |
+| C7 | ketidakpastian tidak disebut | kode menambah flag yang belum disebut model (D10-D12) | diputuskan |
+
+**Aturan gejala (C5) dalam bahasa sederhana**
+
+1. **Akhiran kata boleh beda, katanya tidak.** Catatan `trockenen Reizhusten` cocok dengan `trockener Reizhusten`, tetapi tidak dengan `Husten`.
+2. **Sekali disangkal, tidak ditampilkan.** `Gestern kein Fieber, heute Fieber`: `Fieber` dibuang dan diberi flag, walaupun hari ini demam.
+3. **"kein" dan "ohne" berlaku sampai koma atau titik.** `Keine Atemnot oder Brustschmerzen, aber Herzrasen`: dua yang pertama dibuang, `Herzrasen` diterima.
+
+Batasan: `Fieber verneint` masih lolos karena kata sangkalnya ada setelah gejala. `Kein Fieber aber Husten` tanpa koma membuat `Husten` ikut dibuang.
+
+**Aturan tindak lanjut (C6):** semua kata dan angka harus ada di catatan. `am Mittwoch` dan `Blutabnahme` ikut tertangkap, bukan hanya tanggal. Batasan: kalimat yang benar dengan kata lain (`Kontrolltermin`) ikut dibuang, dan dosis yang tertukar di dalam kalimat (`Ramipril 12.5mg + HCT 5mg`) masih lolos.
+
+**Aturan flag (C7):** kode hanya menambah flag untuk kutipan yang belum disebut model. Untuk 5 catatan ini, kode saja sudah cukup untuk memenuhi semua cek flag, jadi evaluasi harus melaporkan flag dari model dan flag dari kode secara terpisah. Kalau tidak, skor flag tidak menunjukkan kemampuan model. Kalimat Jerman belum diperiksa penutur asli.
+
+**Pengembangan berikutnya: kamus nama obat.** Kamus dipakai untuk mengenali obat di dalam catatan, sehingga obat yang terlewat dan kata yang bukan obat (misalnya `Nitrit`) bisa terdeteksi. Kamus tidak dipakai untuk melengkapi nama yang terpotong: `Metf...` tetap tidak menjadi `Metformin`.

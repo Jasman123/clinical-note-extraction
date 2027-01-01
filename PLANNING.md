@@ -65,11 +65,13 @@ Urutan penulisan, alasan, dan hubungan antar-file ada di [CODE_PLAN.md](CODE_PLA
 |---|---|
 | `app/schema.py` | model Pydantic |
 | `app/llm.py` | konfigurasi, prompt, `ChatOpenAI`, dan mode replay |
-| `app/guards.py` | pemeriksaan ke teks asli dan flag otomatis (fungsi biasa, tanpa AI) |
+| `app/guards.py` | pemeriksaan ke teks asli (fungsi biasa, tanpa AI) |
+| `app/flags.py` | flag otomatis dalam Inggris dan Jerman |
 | `app/pipeline.py` | loop `for`, retry, dan fallback |
 | `app/main.py` | script: jalankan semua catatan, cetak JSON |
 | `evaluate.py` | skor, latency, token, dan biaya |
 | `tests/test_guards.py` | jawaban yang sengaja dibuat salah harus tertangkap |
+| `tests/test_flags.py` | ketidakpastian selalu muncul, flag model tidak hilang |
 | `data/expected.json` | kunci jawaban |
 | `data/replay.json` | jawaban asli model |
 
@@ -151,7 +153,7 @@ Centang kalau setuju, atau ubah langsung.
 - [ ] **Biaya:** biaya API $0. Jumlah token tetap dicatat, ditambah estimasi dengan harga acuan yang bisa diubah.
 - [ ] **HCT di catatan 02:** `uncertain`, karena baru dibahas.
 - [ ] **Diagnosis (Hypertonie, Zystitis):** skema tidak punya field-nya, jadi tidak dipaksa masuk gejala. Alasannya ditulis di Decision Log.
-- [ ] **Bahasa:** isi hasil tetap Jerman seperti catatan asli, flag dalam bahasa Inggris.
+- [x] **Bahasa:** isi hasil tetap Jerman seperti catatan asli. Flag dalam Inggris (default) atau Jerman untuk dokter.
 - [ ] **Knöchelödem di catatan 02:** masuk `allergies_or_warnings`, karena alasan Amlodipin dihentikan, bukan gejala saat ini.
 - [ ] **Sturz di catatan 03:** kejadian, bukan gejala. Masuk flag bersama surat RS yang belum ada.
 - [ ] **Exanthem 2018 di catatan 04:** bagian dari peringatan alergi. `symptoms` kosong.
