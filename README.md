@@ -4,7 +4,7 @@ Extracts strict, validated JSON from short German clinical notes: symptoms, medi
 warnings, follow-up actions, and uncertainty flags. The model proposes an answer, and plain Python code
 checks it against the original note.
 
-**Video walkthrough:** the Loom link will be added here.
+**Video walkthrough:** [Watch on Loom](https://www.loom.com/share/8c48b1b122f541a28f0de90a0338f32f) (5 minutes)
 
 Built for the [NoscAi AI Engineer exercise](https://github.com/noscai/hiring-challenges/tree/main/ai-engineer).
 All notes in `data/clinical_notes.json` are synthetic and come from that repository.
